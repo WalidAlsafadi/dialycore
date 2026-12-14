@@ -1,0 +1,59 @@
+# DialyCore implementation progress
+
+**Status on 14 December 2026.** The Spring stack is implemented and verified. All seven containers built and started on Linux GitHub Actions, and the live demo passed. Windows Docker Desktop startup remains unverified on this workstation.
+
+- **Implementation branch** `phase-3-spring-microservices`
+- **Last verified application commit** [`4b6ee0c6149aa4c6635f5536619c2bd9f87d435b`](https://github.com/WalidAlsafadi/dialycore/commit/4b6ee0c6149aa4c6635f5536619c2bd9f87d435b)
+- **Original application baseline** `ccc07615dcfa225a47b49e6ee9acc1f3e7243047`
+
+## Milestone checklist
+
+- [x] Create the dedicated branch and isolate the Spring stack in `microservices/`.
+- [x] Package Config Server, Eureka, Gateway, Patient Service, and Treatment Service in one Maven reactor.
+- [x] Implement Patient create, retrieve, and search with synthetic identifier, name, and birth-date validation and database uniqueness.
+- [x] Implement Treatment create, retrieve, and list with separate planned and performed records and independent PostgreSQL storage.
+- [x] Verify patient references over discovery-backed REST and route client operations through Gateway.
+- [x] Build and start the seven-container Compose stack and complete the end-to-end demo in Linux CI.
+- [x] Rerun the original FastAPI tests with disposable SQLite data and run the public-release scan.
+- [x] Publish the verified application commit and provide the architecture, endpoints, Compose instructions, demo script, and video walkthrough.
+- [x] Establish persistent root guidance, acceptance criteria, and this progress record.
+- [ ] Run the documented startup and demo on the presentation machine with Docker Desktop if the submission needs Desktop-specific evidence.
+
+## Verification evidence
+
+| Acceptance | Result | Evidence |
+|---|---|---|
+| A1 | Passed | The final Maven reactor built all five applications. Nine Java tests passed on Linux CI with JDK 21 and locally with JDK 25 targeting Java 21. |
+| A2–A5 | Passed | The live script created, retrieved, and searched a patient, rejected invalid and duplicate identifiers, created planned and performed sessions, and rejected an unknown patient UUID. The returned hospital number came from Treatment's REST lookup. SQL checks verified the stored records, separate schemas, and the absence of a Treatment foreign key to Patient. |
+| A6–A8 | Passed | Config Server returned the Patient configuration, Eureka reported `GATEWAY`, `PATIENT-SERVICE`, and `TREATMENT-SERVICE` as UP, and both Gateway routes worked. The script verified that Gateway did not expose the internal patient lookup. |
+| A9 | Passed on Linux CI. Docker Desktop startup pending. | GitHub Actions built, started, exercised, and stopped the dedicated stack. Compose v2.40.3 validated the configuration on Windows. A separate Windows native run used five Spring processes and two disposable PostgreSQL 16.16 instances to verify HTTP and database ownership. |
+| A10 | Passed | Nine original FastAPI tests passed against disposable SQLite. The branch diff preserves the original application, deployment, and public demo files. The public-release scan passed. |
+| A11–A12 | Passed | Public branch and submission guide provide the implementation, architecture and data diagrams, endpoints, PowerShell examples, and video walkthrough. |
+
+[Successful CI run and logs](https://github.com/WalidAlsafadi/dialycore/actions/runs/49252443644) · [Submission guide and REST examples](../microservices/README.md) · [Executable demo](../microservices/scripts/demo.py)
+
+## Checkpoints and fixes
+
+- `c0406be` added the five Spring applications, independent databases, Compose, pipeline, tests, and demonstration guide.
+- `b477072` fixed injection of the externalized Patient page size after a controller test caught a default-value issue.
+- `4b6ee0c` isolated Treatment's REST transport from Eureka's registry transport after live testing exposed a registration failure. Added a regression test for a missing discovery instance and verified the fix in the full local and CI stacks.
+- The guidance checkpoint captures verified history after implementation. Local rechecks passed all nine Java tests and all nine FastAPI tests. The release scan, document links, and acceptance checklist also passed. The application commit above identifies the runtime code tested in CI.
+
+## Blockers and remaining scope
+
+Docker Desktop's engine was unavailable on the workstation used for verification. Linux CI verified Compose startup and the full demo. A Desktop-specific recording requires a workstation with Docker Desktop and Linux containers. No implementation blocker remains for the verified academic minimum.
+
+Patient lifecycle, clinical audit, historical reporting, and the other proposed service implementations are future scope. The Spring stack is a loopback-only synthetic demonstration. The original frontend remains connected to FastAPI.
+
+## Resume here
+
+1. Read [project guidance](../AGENTS.md) and [the acceptance criteria](SUBMISSION_SPEC.md). Check the current branch and latest commits before making changes.
+2. On the presentation machine, run the commands below and follow the [video walkthrough](../microservices/README.md#university-video-walkthrough). Record Docker Desktop verification here if it is performed.
+3. For a code or deployment change, rerun Maven and the full demo. Add the exact results and a link to the new CI run, then commit the verified checkpoint on the dedicated branch.
+
+```powershell
+mvn -B -ntp -f microservices/pom.xml verify
+docker compose -f microservices/compose.yml up --build --wait --wait-timeout 240
+python microservices/scripts/demo.py
+docker compose -f microservices/compose.yml down
+```
