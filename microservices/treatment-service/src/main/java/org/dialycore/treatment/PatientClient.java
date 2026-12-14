@@ -1,28 +1,39 @@
 package org.dialycore.treatment;
 
-import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.UUID;
 
 @Component
 class PatientClient {
     private final RestClient client;
+    private final LoadBalancerClient discovery;
 
-    PatientClient(@LoadBalanced RestClient.Builder builder) {
-        client = builder.baseUrl("http://patient-service").build();
+    PatientClient(RestClient patientRestClient, LoadBalancerClient discovery) {
+        this.client = patientRestClient;
+        this.discovery = discovery;
     }
 
     Reference verify(UUID patientId) {
+        ServiceInstance patientService = discovery.choose("patient-service");
+        if (patientService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Patient Service is unavailable");
+        }
+        URI lookup = UriComponentsBuilder.fromUri(patientService.getUri())
+                .pathSegment("internal", "patients", patientId.toString()).build().toUri();
+
         Reference reference;
         try {
-            reference = client.get().uri("/internal/patients/{id}", patientId)
-                    .retrieve().body(Reference.class);
+            reference = client.get().uri(lookup).retrieve().body(Reference.class);
         } catch (HttpClientErrorException.NotFound exception) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient does not exist");
         } catch (RestClientException exception) {
