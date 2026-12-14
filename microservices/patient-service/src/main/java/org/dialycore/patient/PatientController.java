@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +23,11 @@ import java.util.UUID;
 @RestController
 class PatientController {
     private final PatientRepository patients;
+    private final int defaultPageSize;
 
-    PatientController(PatientRepository patients) {
+    PatientController(PatientRepository patients, @Value("${dialycore.patient.default-page-size}") int defaultPageSize) {
         this.patients = patients;
+        this.defaultPageSize = defaultPageSize;
     }
 
     @PostMapping("/api/patients")
@@ -45,10 +48,10 @@ class PatientController {
     @GetMapping("/api/patients")
     List<Patient> search(
             @RequestParam(defaultValue = "") @Size(max = 160) String search,
-            @RequestParam(defaultValue = "${dialycore.patient.default-page-size}") @Min(1) @Max(100) int limit,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer limit,
             @RequestParam(defaultValue = "0") @Min(0) int offset
     ) {
-        return patients.search(search, limit, offset);
+        return patients.search(search, limit == null ? defaultPageSize : limit, offset);
     }
 
     @GetMapping("/internal/patients/{id}")

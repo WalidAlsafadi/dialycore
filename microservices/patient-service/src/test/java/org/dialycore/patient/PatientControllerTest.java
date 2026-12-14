@@ -38,9 +38,7 @@ class PatientControllerTest {
 
     @BeforeEach
     void configureMvc() {
-        mvc = MockMvcBuilders.standaloneSetup(new PatientController(repository))
-                .addPlaceholderValue("dialycore.patient.default-page-size", "25")
-                .build();
+        mvc = MockMvcBuilders.standaloneSetup(new PatientController(repository, 25)).build();
     }
 
     @Test
