@@ -1,0 +1,142 @@
+# DialyCore Phase 3 microservices
+
+This submission adds an isolated Spring Boot stack for Patient Management and Dialysis Treatment. The original React, FastAPI, and SQLite application and its deployment continue to run independently. Use the API and demonstration script to exercise the Spring stack. The existing React frontend has no routing to these Spring services.
+
+## Run the demonstration
+
+Use Docker Desktop with Linux containers and Compose v2. Python 3.10 or newer runs the demonstration script. Run commands from the repository root in PowerShell, Bash, or another shell with Docker on its path.
+
+```sh
+docker compose -f microservices/compose.yml up --build --wait --wait-timeout 240
+docker compose -f microservices/compose.yml ps
+python microservices/scripts/demo.py
+```
+
+Use `python3` if that is the Python executable on your machine. The script waits for discovery and both gateway routes, checks server-supplied configuration, creates and reads a synthetic patient, and verifies identifier validation and uniqueness. It creates both a planned and a performed session, checks the response from the patient lookup, rejects a session for an unknown patient UUID, and queries each PostgreSQL container to verify data ownership. Each run generates fresh synthetic identifiers.
+
+Stop the stack with `docker compose -f microservices/compose.yml down`. Both named volumes persist across ordinary shutdown and restart. The databases and business-service ports stay inside Compose. Gateway at `127.0.0.1:8088`, Eureka at `127.0.0.1:8761`, and Config Server at `127.0.0.1:8888` are accessible only on the local host. Use synthetic data only. This stack intentionally has local demonstration credentials and no clinical authentication, and is unsuitable for public hosting or real patient records.
+
+To build and run automated Java tests outside Docker, use a JDK 21 or later and Maven 3.9.
+
+```sh
+mvn -B -ntp -f microservices/pom.xml verify
+```
+
+The Maven reactor packages all five Spring applications. The Java tests exercise Patient and Treatment HTTP contracts and Treatment?s REST client in isolation. The demo exercises the live infrastructure and databases. The Phase 3 GitHub Actions workflow runs both checks and builds the Compose stack on a Linux runner. The pinned releases are Java 21, Spring Boot 4.0.10, and Spring Cloud 2025.1.5. [Spring Cloud release compatibility](https://docs.spring.io/spring-cloud-release/reference/2025.1/index.html)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Web["Local API client"] --> Gateway["Spring Cloud Gateway"]
+    Gateway -->|REST via Eureka| Patient["Patient Service"]
+    Gateway -->|REST via Eureka| Treatment["Treatment Service"]
+    Treatment -->|REST patient lookup via Eureka| Patient
+    Config["Spring Cloud Config Server"] -. configuration .-> Eureka["Eureka Registry"]
+    Config -. configuration .-> Gateway
+    Config -. configuration .-> Patient
+    Config -. configuration .-> Treatment
+    Gateway -. registration and discovery .-> Eureka
+    Patient -. registration .-> Eureka
+    Treatment -. registration and discovery .-> Eureka
+    Patient --> PatientDb[("Patient PostgreSQL")]
+    Treatment --> TreatmentDb[("Treatment PostgreSQL")]
+```
+
+Config Server uses the native file backend. Compose mounts the versioned YAML configuration read-only from [the configuration repository](config-server/src/main/resources/config-repository). Client startup requires Config Server. Compose waits for the configuration endpoint, the registry, the appropriate PostgreSQL instance, and service readiness before starting downstream containers. Kubernetes and external Spring infrastructure are outside this milestone. Eureka supplies instance locations to both Gateway and the Treatment REST client. Each database runs in its own container, on a dedicated network with only its owning service, and has its own credentials and named volume.
+
+The broader design has eight business services.
+
+| Service | Milestone | Proposed responsibility |
+|---|---|---|
+| Identity | Planned | Staff accounts, authentication, roles, and stable actor identities |
+| Patient Management | Implemented minimum | Registry, internal UUID and external identifiers, demographics. The full design includes the approved lifecycle and discontinuation reasons, emergency contacts, structured general medical history, status history, and patient merging. |
+| Dialysis Treatment | Implemented minimum | Planned and performed session records, patient validation by REST. The full design includes clinical observations and structured actual-session exceptions. |
+| Orders and Medication | Planned | Dialysis orders, prescriptions, and medication workflow |
+| Scheduling and Resources | Planned | Recurring schedules and room capacity expressed as available machine count. Actual changes belong to performed sessions. |
+| Laboratory and Diagnostics | Planned | Labs, analyses, culture, and serology |
+| Reporting and Analytics | Planned | Historical patient reports. Role-specific dashboards are deferred. |
+| Clinical Audit | Planned | Append-only clinical trace and the approved audit access model |
+
+The only runtime business integration in this milestone is synchronous REST. Events with the Outbox pattern and HL7 FHIR compatibility remain architecture considerations. Neither clinical audit, staff attribution, lifecycle transitions, nor historical reporting are provided by the Spring demo. The milestone omits the patient status field until the approved status values and transitions can be applied together. The two domain APIs have no update or delete operation. Staff names are not accepted as clinical attribution.
+
+### Data ownership
+
+| Store | Schema |
+|---|---|
+| Patient PostgreSQL, `dialycore_patient` | `patients` with a UUID primary key, first/middle/last names, date of birth, gender, hospital patient number, government ID, optional blood group, and created/updated timestamps. PostgreSQL enforces separate unique constraints on the two external identifiers. |
+| Treatment PostgreSQL, `dialycore_treatment` | `dialysis_sessions` with its own UUID primary key, indexed patient UUID, session kind, planned timestamp, actual start and end, and created timestamp. A check constraint enforces timing according to kind. The patient UUID is an ordinary column with no cross-database foreign key. |
+
+Each owner initializes its own schema from a service-local SQL file. The scripts are suitable for a fresh demonstration volume. Versioned migrations and an import from the original SQLite database are outside this milestone. Treatment stores the patient UUID. Its create response returns the synthetic hospital number from the live lookup in the `X-Verified-Patient-Number` header, which the demonstration script checks.
+
+### Treatment create sequence
+
+```mermaid
+sequenceDiagram
+    participant Caller as Local demo client
+    participant Gateway
+    participant Registry as Eureka
+    participant Treatment as Treatment Service
+    participant Patient as Patient Service
+    participant PDB as Patient PostgreSQL
+    participant TDB as Treatment PostgreSQL
+    Caller->>Gateway: POST /api/dialysis-sessions
+    Gateway->>Registry: Resolve treatment-service from registry cache
+    Gateway->>Treatment: Forward create request
+    Treatment->>Treatment: Validate session timing
+    Treatment->>Registry: Resolve patient-service from registry cache
+    Treatment->>Patient: GET /internal/patients/{uuid}
+    Patient->>PDB: Select UUID and synthetic hospital number
+    alt Patient exists
+        PDB-->>Patient: Patient reference
+        Patient-->>Treatment: 200 with UUID and hospital number
+        Treatment->>TDB: Insert session with patient UUID
+        Treatment-->>Caller: 201 via Gateway
+    else Patient missing
+        Patient-->>Treatment: 404
+        Treatment-->>Caller: 422 via Gateway
+    else Patient lookup unavailable
+        Treatment-->>Caller: 503 via Gateway
+    end
+```
+
+## REST examples
+
+All public demo API paths in this table are exposed by Gateway at `http://127.0.0.1:8088`. Patient?s internal lookup is available only inside the stack.
+
+| Method and path | Result |
+|---|---|
+| `POST /api/patients` | `201` with patient, UUID, and `Location`. The API requires first and last names, a past birth date, gender, a hospital number in `DEMO-HOSP-000001` format, and a government ID in `DEMO-GOV-00000001` format. Middle name and blood group are optional. Invalid input yields `400`; duplicate identifiers yield `409`. |
+| `GET /api/patients/{id}` | Patient or `404`. |
+| `GET /api/patients?search=Testpatient&limit=25&offset=0` | Paged list. Search matches a name substring or a full external identifier, ignoring case. Limit range is 1 through 100. |
+| `POST /api/dialysis-sessions` | `201` with session, its `Location`, and the verified synthetic hospital number. `PLANNED` requires a planned start and no actual times. `PERFORMED` requires a start and a later end and can carry a planned start. Invalid data yields `400`, an unknown patient yields `422`, and an unavailable lookup yields `503`. |
+| `GET /api/dialysis-sessions/{id}` | Session or `404`. |
+| `GET /api/dialysis-sessions?patientId={id}&limit=25&offset=0` | Paged sessions recorded for that UUID, including an empty list when there are none. |
+
+For a manual walkthrough in PowerShell, use fresh synthetic numbers if your volume already contains the example pair.
+
+```powershell
+$gateway = 'http://127.0.0.1:8088'
+$patient = Invoke-RestMethod -Method Post -Uri "$gateway/api/patients" -ContentType 'application/json' -Body (@{
+  firstName = 'Demo'; lastName = 'Testpatient'; dateOfBirth = '1980-04-07'
+  gender = 'UNKNOWN'; hospitalPatientNumber = 'DEMO-HOSP-120001'; governmentId = 'DEMO-GOV-12000001'
+} | ConvertTo-Json)
+Invoke-RestMethod "$gateway/api/patients/$($patient.patientId)"
+
+$sessionResponse = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$gateway/api/dialysis-sessions" -ContentType 'application/json' -Body (@{
+  patientId = $patient.patientId; kind = 'PERFORMED'; plannedStartAt = '2026-07-08T08:00:00Z'
+  startedAt = '2026-07-08T08:15:00Z'; endedAt = '2026-07-08T12:15:00Z'
+} | ConvertTo-Json)
+$sessionResponse.Headers['X-Verified-Patient-Number']
+$session = $sessionResponse.Content | ConvertFrom-Json
+Invoke-RestMethod "$gateway/api/dialysis-sessions/$($session.sessionId)"
+Invoke-RestMethod "$gateway/api/dialysis-sessions?patientId=$($patient.patientId)"
+```
+
+## University video walkthrough
+
+1. Show this directory, the dedicated implementation branch, and the architecture diagram. Identify the separate original application.
+2. Launch the stack with the Compose command and show the seven running containers in Docker Desktop.
+3. Open `http://127.0.0.1:8888/patient-service/default` and point out the externalized page size and datasource configuration. Open `http://127.0.0.1:8761` and show the registrations for Gateway, Patient Service, and Treatment Service.
+4. Run the demonstration script or use the PowerShell examples to create and retrieve a patient and a session through Gateway. Show the verified patient number and the unknown-patient rejection from the script.
+5. Show the two PostgreSQL checks at the end of the script. The Patient database contains the patient row, and the Treatment database contains the session and its patient UUID. Show the planned/performed distinction and summarize the remaining services and security boundaries.

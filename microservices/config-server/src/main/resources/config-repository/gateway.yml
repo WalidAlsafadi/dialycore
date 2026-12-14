@@ -1,0 +1,19 @@
+server:
+  port: 8088
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 8s
+          routes:
+            - id: patients
+              uri: lb://patient-service
+              predicates:
+                - Path=/api/patients,/api/patients/{id}
+            - id: dialysis-sessions
+              uri: lb://treatment-service
+              predicates:
+                - Path=/api/dialysis-sessions,/api/dialysis-sessions/{id}

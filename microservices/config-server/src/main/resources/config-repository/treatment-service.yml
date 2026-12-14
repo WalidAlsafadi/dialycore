@@ -1,0 +1,18 @@
+server:
+  port: 8082
+spring:
+  datasource:
+    url: ${TREATMENT_DB_URL:jdbc:postgresql://127.0.0.1:5542/dialycore_treatment}
+    username: ${TREATMENT_DB_USER:dialycore_treatment}
+    password: ${TREATMENT_DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+management:
+  info:
+    env:
+      enabled: true
+info:
+  dialycore:
+    mode: synthetic-demo
+    data-owner: treatment-service

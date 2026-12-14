@@ -1,0 +1,160 @@
+name: dialycore-phase3
+
+x-spring: &spring
+  networks: [backplane]
+  init: true
+
+x-spring-environment: &spring-environment
+  APP_BIND_ADDRESS: 0.0.0.0
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://discovery-server:8761/eureka/
+  JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx384m
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 24
+  start_period: 20s
+
+services:
+  config-server:
+    <<: *spring
+    build:
+      context: .
+      args:
+        MODULE: config-server
+    environment:
+      <<: *spring-environment
+      CONFIG_REPOSITORY: file:/config-repository/
+    volumes:
+      - ./config-server/src/main/resources/config-repository:/config-repository:ro
+    ports:
+      - "127.0.0.1:8888:8888"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8888/patient-service/default"]
+
+  discovery-server:
+    <<: *spring
+    build:
+      context: .
+      args:
+        MODULE: discovery-server
+    environment:
+      <<: *spring-environment
+      SERVICE_HOSTNAME: discovery-server
+    depends_on:
+      config-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8761/eureka/apps"]
+
+  patient-db:
+    image: postgres:16-alpine
+    networks: [patient-data]
+    environment:
+      POSTGRES_DB: dialycore_patient
+      POSTGRES_USER: dialycore_patient
+      POSTGRES_PASSWORD: ${PATIENT_DB_PASSWORD:-local-patient-demo}
+    volumes:
+      - patient-db-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+
+  treatment-db:
+    image: postgres:16-alpine
+    networks: [treatment-data]
+    environment:
+      POSTGRES_DB: dialycore_treatment
+      POSTGRES_USER: dialycore_treatment
+      POSTGRES_PASSWORD: ${TREATMENT_DB_PASSWORD:-local-treatment-demo}
+    volumes:
+      - treatment-db-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+
+  patient-service:
+    <<: *spring
+    networks: [backplane, patient-data]
+    build:
+      context: .
+      args:
+        MODULE: patient-service
+    environment:
+      <<: *spring-environment
+      SERVICE_HOSTNAME: patient-service
+      PATIENT_DB_URL: jdbc:postgresql://patient-db:5432/dialycore_patient
+      PATIENT_DB_PASSWORD: ${PATIENT_DB_PASSWORD:-local-patient-demo}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      patient-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health"]
+
+  treatment-service:
+    <<: *spring
+    networks: [backplane, treatment-data]
+    build:
+      context: .
+      args:
+        MODULE: treatment-service
+    environment:
+      <<: *spring-environment
+      SERVICE_HOSTNAME: treatment-service
+      TREATMENT_DB_URL: jdbc:postgresql://treatment-db:5432/dialycore_treatment
+      TREATMENT_DB_PASSWORD: ${TREATMENT_DB_PASSWORD:-local-treatment-demo}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      treatment-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/actuator/health"]
+
+  gateway:
+    <<: *spring
+    build:
+      context: .
+      args:
+        MODULE: gateway
+    environment:
+      <<: *spring-environment
+      SERVICE_HOSTNAME: gateway
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      patient-service:
+        condition: service_healthy
+      treatment-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8088:8088"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/actuator/health"]
+
+networks:
+  backplane:
+  patient-data:
+    internal: true
+  treatment-data:
+    internal: true
+
+volumes:
+  patient-db-data:
+  treatment-db-data:
