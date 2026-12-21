@@ -2,6 +2,8 @@
 
 The approved 21 December 2026 full specification sets the target for the 26 December academic submission. [The original submission specification](SUBMISSION_SPEC.md) records the P0 acceptance criteria. [Implementation progress](IMPLEMENTATION_PROGRESS.md) identifies the code and tests that have reached each milestone.
 
+> **IMPORTANT — Superseded details:** This was the earlier Phase 3 implementation specification. The user's final approved service schemas, prescriptions, medication catalog, appointments and submission timing are now in [`APPROVED_IMPLEMENTATION_CONTRACT.md`](APPROVED_IMPLEMENTATION_CONTRACT.md). Follow that contract when descriptions disagree. This older file is retained for context, not as a second competing source of truth.
+
 ## Architecture and delivery boundaries
 
 - Keep Config Server, Eureka, Gateway, and the two original business services runnable with the base Compose file and P0 demo. Keep the original React/FastAPI baseline and SQLite database separate. Use only synthetic data.
