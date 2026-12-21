@@ -1,5 +1,9 @@
 # DialyCore project guidance
 
+## Binding approved implementation contract
+
+**Before implementation, read [`docs/APPROVED_IMPLEMENTATION_CONTRACT.md`](docs/APPROVED_IMPLEMENTATION_CONTRACT.md) in full.** It is the user's latest approved business/design baseline and supersedes older conflicting proposals (especially prescription status, medication variants, Scheduling reference ownership, missed-session behavior, and video timing). The professor's original assignment remains authoritative for required submission deliverables. Current source and tests, not design docs, establish implementation status. Preserve the P0 academic fallback, avoid invented clinical decisions, and verify/report each milestone.
+
 ## Scope and architecture
 
 - Use the dedicated `phase-3-spring-microservices` branch for the academic milestone. Read [the submission specification](docs/SUBMISSION_SPEC.md) and [the progress log](docs/IMPLEMENTATION_PROGRESS.md) before changing scope or resuming work.
