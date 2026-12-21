@@ -48,7 +48,19 @@ Identity owns its PostgreSQL database and Flyway migrations. Its synthetic profi
 | `GET /api/identity/sessions` | Read up to 100 of the caller's device sessions. |
 | `POST /api/identity/sessions/{id}/revoke` | Revoke a caller-owned device session and invalidate its future requests. |
 
-The synthetic role grants are in the [Identity migration](identity-service/src/main/resources/db/migration/V1__staff_identity.sql). The staff demo exercises current permissions, scope separation, token rotation, revocation, local Identity audit events, and a protected Treatment-to-Patient call. Identity records local security audit events. Central collection, treatment signing, and the React clinical workflow remain separate implementation milestones. Refer to [the extended scope](../docs/PHASE3_FULL_IMPLEMENTATION_SPEC.md) and [the progress record](../docs/IMPLEMENTATION_PROGRESS.md).
+The synthetic role grants are in the [Identity migration](identity-service/src/main/resources/db/migration/V1__staff_identity.sql). The staff demo exercises current permissions, scope separation, token rotation, revocation, local Identity audit events, and a protected Treatment-to-Patient call.
+
+For the browser workflow, start Vite with `npm --prefix frontend run dev -- --mode staff` and open `http://127.0.0.1:3000`. The staff mode uses the Vite loopback proxy to route every API request to the staff Gateway. Sign in as the synthetic nurse, search for or register a patient, open a new treatment sheet, enter actual times and measurements, save, then sign and lock the saved sheet. The default frontend mode uses the original FastAPI routes.
+
+| Method and Gateway path | Treatment sheet behavior |
+|---|---|
+| `POST /api/treatment-sheets` | Verify the patient through REST and create a draft. |
+| `GET /api/treatment-sheets?patientId={id}` | List a patient's clinical sheets with pagination. |
+| `GET /api/treatment-sheets/{id}` | Retrieve the saved revision, measurements and signature. |
+| `PUT /api/treatment-sheets/{id}` | Save measurements and valid state changes with the current `revision`. Return `409` for stale or locked writes. |
+| `POST /api/treatment-sheets/{id}/sign` | Sign and lock a completed or early-terminated sheet using the current revision and authenticated nurse. |
+
+Treatment migrates its schema with Flyway and retains the P0 records. The three sheet writes record source-local audit events in the same transaction. Orders, Scheduling, post-signature amendments, and central audit collection are separate milestones. Refer to [the extended scope](../docs/PHASE3_FULL_IMPLEMENTATION_SPEC.md) and [the progress record](../docs/IMPLEMENTATION_PROGRESS.md).
 
 ### Academic fallback topology
 
@@ -93,7 +105,7 @@ The only runtime business integration in this milestone is synchronous REST. Eve
 | Patient PostgreSQL, `dialycore_patient` | `patients` with a UUID primary key, first/middle/last names, date of birth, gender, hospital patient number, government ID, optional blood group, and created/updated timestamps. PostgreSQL enforces separate unique constraints on the two external identifiers. |
 | Treatment PostgreSQL, `dialycore_treatment` | `dialysis_sessions` with its own UUID primary key, indexed patient UUID, session kind, planned timestamp, actual start and end, and created timestamp. A check constraint enforces timing according to kind. The patient UUID is an ordinary column with no cross-database foreign key. |
 
-Each owner initializes its own schema from a service-local SQL file. The scripts are suitable for a fresh demonstration volume. Versioned migrations and an import from the original SQLite database are outside this milestone. Treatment stores the patient UUID. Its create response returns the synthetic hospital number from the live lookup in the `X-Verified-Patient-Number` header, which the demonstration script checks.
+Each owner initializes its own schema from service-local SQL. Treatment's Flyway migration handles demonstration databases that already contain P0 sessions. The import from the original SQLite database is outside this milestone. Treatment stores the patient UUID. Its P0 create response returns the synthetic hospital number from the live lookup in the `X-Verified-Patient-Number` header, which the demonstration script checks.
 
 ### Treatment create sequence
 

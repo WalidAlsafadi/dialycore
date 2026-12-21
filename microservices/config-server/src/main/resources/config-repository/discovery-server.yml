@@ -1,6 +1,8 @@
 server:
   port: 8761
 eureka:
+  server:
+    use-read-only-response-cache: false
   client:
     register-with-eureka: false
     fetch-registry: false

@@ -27,3 +27,11 @@ trap cleanup EXIT
 
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/staff_demo.py
+(
+    cd frontend
+    npm ci --no-audit --no-fund
+    npm run typecheck
+    npm run build -- --mode staff
+    npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.57.0
+    node scripts/staff-browser-check.mjs
+)

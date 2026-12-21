@@ -50,6 +50,11 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/api/dialysis-sessions", "/api/dialysis-sessions/*")
                         .hasAuthority("treatment.read")
                         .requestMatchers(HttpMethod.POST, "/api/dialysis-sessions").hasAuthority("treatment.write")
+                        .requestMatchers(HttpMethod.GET, "/api/treatment-sheets", "/api/treatment-sheets/*")
+                        .hasAuthority("treatment.read")
+                        .requestMatchers(HttpMethod.POST, "/api/treatment-sheets").hasAuthority("treatment.write")
+                        .requestMatchers(HttpMethod.PUT, "/api/treatment-sheets/*").hasAuthority("treatment.write")
+                        .requestMatchers(HttpMethod.POST, "/api/treatment-sheets/*/sign").hasAuthority("treatment.sign")
                         .anyRequest().denyAll())
                 .build();
     }

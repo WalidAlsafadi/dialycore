@@ -64,15 +64,16 @@ final class CurrentStaffFilter extends OncePerRequestFilter {
         }
 
         if (profile == null || profile.staffId() == null || profile.sessionId() == null || profile.permissions() == null
+                || profile.displayName() == null || profile.displayName().isBlank()
                 || !profile.staffId().toString().equals(token.getSubject())
                 || !profile.sessionId().toString().equals(token.getClaimAsString("sid"))) {
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             return;
         }
         var authorities = profile.permissions().stream().map(SimpleGrantedAuthority::new).toList();
-        context.setAuthentication(new JwtAuthenticationToken(token, authorities));
+        context.setAuthentication(new JwtAuthenticationToken(token, authorities, profile.displayName()));
         chain.doFilter(request, response);
     }
 
-    record Profile(UUID staffId, UUID sessionId, List<String> permissions) {}
+    record Profile(UUID staffId, UUID sessionId, String displayName, List<String> permissions) {}
 }

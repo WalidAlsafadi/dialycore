@@ -17,9 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 IDENTITY = GATEWAY + "/api/identity"
 PATIENTS = GATEWAY + "/api/patients"
 TREATMENT = GATEWAY + "/api/dialysis-sessions"
+SHEETS = GATEWAY + "/api/treatment-sheets"
 
 
-def call(url, *, body=None, token=None, expected=200):
+def call(url, *, body=None, token=None, expected=200, method=None):
     headers = {"Accept": "application/json"}
     data = None
     if body is not None:
@@ -28,7 +29,7 @@ def call(url, *, body=None, token=None, expected=200):
     if token:
         headers["Authorization"] = "Bearer " + token
     try:
-        response = urlopen(Request(url, data, headers), timeout=10)
+        response = urlopen(Request(url, data, headers, method=method), timeout=10)
     except HTTPError as error:
         response = error
     with response:
@@ -66,6 +67,42 @@ def verify_storage(staff_id, session_id):
         """,
     )
     check(result == "dialycore_identity|t|t|t|t|t", "Identity database ownership or local audit check failed")
+
+
+def verify_sheet(patient_id, nurse, physician):
+    nurse_token = nurse["accessToken"]
+    physician_token = physician["accessToken"]
+    draft = call(SHEETS, token=nurse_token, body={"patientId": patient_id}, expected=201)
+    sheet_id = UUID(draft["sessionId"])
+    url = SHEETS + f"/{sheet_id}"
+    call(url + "/sign", body={"revision": 0}, token=nurse_token, expected=409)
+    started = "2026-07-08T08:15:00Z"
+    ended = "2026-07-08T12:15:00Z"
+    measurements = {"weightBeforeKg": 74.5, "weightAfterKg": 72.2, "bpBeforeSys": 124, "notes": "Synthetic session"}
+    working = {"state": "IN_PROGRESS", "revision": 0, "startedAt": started, "measurements": measurements}
+    call(url, body=working, token=nurse_token, method="PUT")
+    call(url, body=working, token=nurse_token, method="PUT", expected=409)
+    completed = {**working, "state": "COMPLETED", "revision": 1, "endedAt": ended}
+    call(url, body=completed, token=nurse_token, method="PUT")
+    call(url + "/sign", body={"revision": 2}, token=physician_token, expected=403)
+    signed = call(url + "/sign", body={"revision": 2}, token=nurse_token)
+    nurse_id = UUID(nurse["staff"]["staffId"])
+    check(signed["signedBy"] == str(nurse_id) and signed["signerName"] == nurse["staff"]["displayName"],
+          "Treatment sheet did not store verified nurse attribution")
+    call(url + "/sign", body={"revision": 3}, token=nurse_token, expected=409)
+    change = {**completed, "revision": 3, "measurements": {"notes": "Attempted overwrite"}}
+    call(url, body=change, token=nurse_token, method="PUT", expected=409)
+    read = call(url, token=physician_token)
+    check(read == signed and read["measurements"]["notes"] == measurements["notes"], "Signed sheet changed")
+    result = compose(
+        "exec", "-T", "treatment-db", "psql", "-X", "-U", "dialycore_treatment",
+        "-d", "dialycore_treatment", "-v", "ON_ERROR_STOP=1", "-Atc", f"""
+        SELECT count(*), count(*) FILTER (WHERE action = 'SHEET_SIGNED' AND actor_id = '{nurse_id}')
+        FROM treatment_audit_outbox WHERE session_id = '{sheet_id}'
+        """,
+    )
+    check(result == "4|1", "Expected one audit event for each successful sheet action and none for denied actions")
+    print("Clinical sheet verified. Nurse attribution, optimistic locking, and transactional audit passed.")
 
 
 def main():
@@ -110,6 +147,7 @@ def main():
         "patientId": patient["patientId"], "kind": "PERFORMED",
         "startedAt": "2026-07-08T08:15:00Z", "endedAt": "2026-07-08T12:15:00Z",
     }, expected=201)
+    verify_sheet(patient["patientId"], nurse, physician)
 
     staff_id = UUID(nurse["staff"]["staffId"])
     session_id = UUID(nurse["staff"]["sessionId"])

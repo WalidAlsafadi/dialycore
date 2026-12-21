@@ -16,3 +16,7 @@ spring:
               uri: lb://identity-service
               predicates:
                 - Path=/api/identity/**
+            - id: treatment-sheets
+              uri: lb://treatment-service
+              predicates:
+                - Path=/api/treatment-sheets,/api/treatment-sheets/**

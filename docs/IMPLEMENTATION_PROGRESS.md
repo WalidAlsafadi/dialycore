@@ -6,15 +6,17 @@ The current target and dependency order are in the [extended specification](PHAS
 
 | Priority | Status | Evidence or next implementation |
 |---|---|---|
-| P0 academic fallback | Previously verified | The baseline CI run below passed the original Maven and Compose checks. The Phase 3 workflow runs the same demo before the staff demo on an extended commit. |
+| P0 academic fallback | Regression fix in verification | The baseline CI run below passed. The first staff checkpoint built and started P0, but its REST demo reached Treatment before Treatment could discover Patient. The new readiness check waits for Patient discovery, and the workflow still runs P0 before the staff demo. |
 | P1 staff authentication and API authorization | Implemented | Identity owns its Flyway schema, staff role and permission grants, device sessions and local security audit events. Gateway and the two existing services check staff tokens in staff mode. The live demo covers revocation, denied requests, independent storage, and the protected Treatment-to-Patient call. |
-| P1 complete clinical workflow | Partial | Current authenticated APIs support patient search/create/read and treatment create/read. Next implement the clinical sheet, authenticated nurse sign-and-lock with a same-transaction audit event, and a verified React route through Gateway. |
+| P1 complete clinical workflow | Partial | The opt-in React staff mode and Spring endpoints implement patient search/create/read, treatment recording and nurse sign-and-lock with source-local transactional audit. The live browser and API workflows run in Linux CI. Physician order linkage, scheduled occurrences, amendment handling, and central audit review are still open. |
 | P2 service expansion | Planned | Add controlled Patient lifecycle and the Orders/Scheduling dependencies, Laboratory, central Audit delivery and search, and read-only Reporting. |
 | P3 submission evidence | Partial | The architecture, setup and video outline exist. Extend them with verified workflows and prepare course report content and presentation-machine evidence. |
 
-Docker Desktop is unavailable on this Windows workstation. Live Compose results belong to the Linux workflow. The original frontend still uses FastAPI. The staff slice currently demonstrates API access control with synthetic seeded roles. Account administration, controlled lifecycle, treatment signatures and central audit collection are separate work.
+Docker Desktop is unavailable on this Windows workstation. Live Compose results belong to the Linux workflow. The default frontend still uses FastAPI. Staff mode sends its migrated requests to Spring Gateway. Account administration, controlled lifecycle, central audit collection and audit permission scopes remain separate work.
 
-Local verification passed all 11 Maven tests and packaged the six Spring applications plus the security library. Frontend TypeScript checking and the Vite production build passed. The release scan passed. Record the P0 and staff Compose results against the published commit when the Linux workflow completes.
+The first staff checkpoint `bc96ba6` passed 11 Maven tests, the frontend checks, nine original FastAPI tests, and the release scan locally. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50765672250) exposed the P0 discovery race before its staff check could start. Record P0 and staff Compose results for the corrected checkpoint before claiming the expansion is verified.
+
+The treatment-sheet checkpoint passed the local Maven reactor with 13 tests, frontend typecheck, and both default and staff Vite builds. Its Linux workflow adds a Chrome sign-in, patient registration and search, treatment edit, and sign-and-lock check alongside the REST and database assertions.
 
 ## Academic fallback checkpoint
 

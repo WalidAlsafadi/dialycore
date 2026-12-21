@@ -38,7 +38,8 @@ class GatewaySecurity {
         return http.oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtDecoder(decoder)))
                 .authorizeExchange(requests -> requests
                         .pathMatchers("/api/patients", "/api/patients/**",
-                                "/api/dialysis-sessions", "/api/dialysis-sessions/**").authenticated()
+                                "/api/dialysis-sessions", "/api/dialysis-sessions/**",
+                                "/api/treatment-sheets", "/api/treatment-sheets/**").authenticated()
                         .anyExchange().permitAll())
                 .build();
     }

@@ -120,6 +120,8 @@ services:
         condition: service_healthy
       treatment-db:
         condition: service_healthy
+      patient-service:
+        condition: service_healthy
     healthcheck:
       <<: *health
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/actuator/health"]
