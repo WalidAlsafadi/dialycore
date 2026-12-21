@@ -26,6 +26,32 @@ The Maven reactor packages all five Spring applications. The Java tests exercise
 
 ## Architecture
 
+### Optional staff-authenticated stack
+
+The default commands above launch the academic fallback. Launch the staff stack under the separate `dialycore-staff` Compose project. Stop the fallback first so its loopback ports are available. The two projects use distinct named volumes.
+
+Supply distinct synthetic passwords via `IDENTITY_DB_PASSWORD`, `DEMO_NURSE_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD`, and `DEMO_ADMIN_PASSWORD`. Keep signing material outside the checkout. Set `STAFF_PRIVATE_KEY_FILE` and `STAFF_PUBLIC_KEY_FILE` to absolute paths for matching PKCS#8 private and X.509 public PEM files readable by the container user. For example, generate them in a private temporary directory with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048` and `openssl pkey -pubout`. The CI script shows a complete isolated setup in [run_staff_ci.sh](scripts/run_staff_ci.sh).
+
+```powershell
+docker compose -f microservices/compose.yml -f microservices/compose.staff.yml -p dialycore-staff up --build --wait --wait-timeout 240
+python microservices/scripts/staff_demo.py
+docker compose -f microservices/compose.yml -f microservices/compose.staff.yml -p dialycore-staff down
+```
+
+Identity owns its PostgreSQL database and Flyway migrations. Its synthetic profile seeds accounts on first startup, so reuse the original demo passwords when restarting an existing volume. Gateway validates access tokens on Patient and Treatment routes. Both services recheck current session and permissions against Identity after local signature validation. Treatment forwards the verified bearer token to Patient's internal REST lookup.
+
+| Method and Gateway path | Result |
+|---|---|
+| `POST /api/identity/login` | Submit `username`, `password`, and `deviceLabel` to get a five-minute access token, a refresh token, and staff profile. Seed usernames are `demo-nurse`, `demo-physician`, and `demo-admin`. |
+| `POST /api/identity/refresh` | Submit `refreshToken` to rotate the credential within the original eight-hour session. The previous refresh token expires upon use. |
+| `GET /api/identity/me` | Read the current staff profile and effective permissions using a bearer token. |
+| `GET /api/identity/sessions` | Read up to 100 of the caller's device sessions. |
+| `POST /api/identity/sessions/{id}/revoke` | Revoke a caller-owned device session and invalidate its future requests. |
+
+The synthetic role grants are in the [Identity migration](identity-service/src/main/resources/db/migration/V1__staff_identity.sql). The staff demo exercises current permissions, scope separation, token rotation, revocation, local Identity audit events, and a protected Treatment-to-Patient call. Identity records local security audit events. Central collection, treatment signing, and the React clinical workflow remain separate implementation milestones. Refer to [the extended scope](../docs/PHASE3_FULL_IMPLEMENTATION_SPEC.md) and [the progress record](../docs/IMPLEMENTATION_PROGRESS.md).
+
+### Academic fallback topology
+
 ```mermaid
 flowchart LR
     Web["Local API client"] --> Gateway["Spring Cloud Gateway"]

@@ -3,6 +3,7 @@ package org.dialycore.treatment;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -24,6 +25,10 @@ class PatientClient {
     }
 
     Reference verify(UUID patientId) {
+        return verify(patientId, null);
+    }
+
+    Reference verify(UUID patientId, String authorization) {
         ServiceInstance patientService = discovery.choose("patient-service");
         if (patientService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Patient Service is unavailable");
@@ -33,7 +38,11 @@ class PatientClient {
 
         Reference reference;
         try {
-            reference = client.get().uri(lookup).retrieve().body(Reference.class);
+            var request = client.get().uri(lookup);
+            if (authorization != null) {
+                request.header(HttpHeaders.AUTHORIZATION, authorization);
+            }
+            reference = request.retrieve().body(Reference.class);
         } catch (HttpClientErrorException.NotFound exception) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient does not exist");
         } catch (RestClientException exception) {

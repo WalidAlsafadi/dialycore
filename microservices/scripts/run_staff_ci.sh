@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+key_dir="$(mktemp -d)"
+export STAFF_PRIVATE_KEY_FILE="$key_dir/private.pem"
+export STAFF_PUBLIC_KEY_FILE="$key_dir/public.pem"
+export IDENTITY_DB_PASSWORD="$(openssl rand -hex 24)"
+export DEMO_NURSE_PASSWORD="$(openssl rand -hex 24)"
+export DEMO_PHYSICIAN_PASSWORD="$(openssl rand -hex 24)"
+export DEMO_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$STAFF_PRIVATE_KEY_FILE" 2>/dev/null
+openssl pkey -in "$STAFF_PRIVATE_KEY_FILE" -pubout -out "$STAFF_PUBLIC_KEY_FILE"
+# The parent directory is private on the host. The Docker image uses UID 10001.
+chmod 0444 "$STAFF_PRIVATE_KEY_FILE" "$STAFF_PUBLIC_KEY_FILE"
+
+compose=(docker compose -f microservices/compose.yml -f microservices/compose.staff.yml -p dialycore-staff)
+cleanup() {
+    local result=$?
+    if ((result != 0)); then
+        "${compose[@]}" logs --tail 100
+    fi
+    "${compose[@]}" down
+    rm -f -- "$STAFF_PRIVATE_KEY_FILE" "$STAFF_PUBLIC_KEY_FILE"
+    rmdir -- "$key_dir"
+}
+trap cleanup EXIT
+
+"${compose[@]}" up --build --wait --wait-timeout 240
+python3 -B microservices/scripts/staff_demo.py

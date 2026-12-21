@@ -1,0 +1,56 @@
+package org.dialycore.security;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.converter.RsaKeyConverters;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration(proxyBeanMethods = false)
+public class StaffApiSecurity {
+
+    @Bean
+    SecurityFilterChain staffApiFilterChain(
+            HttpSecurity http,
+            @Value("${dialycore.staff.enabled:false}") boolean enabled,
+            @Value("${dialycore.staff.public-key:file:./identity-public.pem}") Resource publicKey,
+            ObjectProvider<LoadBalancerClient> loadBalancer
+    ) throws Exception {
+        http.csrf(csrf -> csrf.disable())
+                .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        if (!enabled) {
+            return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).build();
+        }
+
+        NimbusJwtDecoder decoder;
+        try (var input = publicKey.getInputStream()) {
+            decoder = NimbusJwtDecoder.withPublicKey(RsaKeyConverters.x509().convert(input)).build();
+        }
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer("dialycore-identity"),
+                new JwtAudienceValidator("dialycore-staff-api")));
+        return http.oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)))
+                .addFilterAfter(new CurrentStaffFilter(loadBalancer.getObject()), BearerTokenAuthenticationFilter.class)
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/patients", "/api/patients/*", "/internal/patients/*")
+                        .hasAuthority("patient.read")
+                        .requestMatchers(HttpMethod.POST, "/api/patients").hasAuthority("patient.create")
+                        .requestMatchers(HttpMethod.GET, "/api/dialysis-sessions", "/api/dialysis-sessions/*")
+                        .hasAuthority("treatment.read")
+                        .requestMatchers(HttpMethod.POST, "/api/dialysis-sessions").hasAuthority("treatment.write")
+                        .anyRequest().denyAll())
+                .build();
+    }
+}

@@ -1,5 +1,23 @@
 # DialyCore implementation progress
 
+## Extended Phase 3 checkpoint, 21 December 2026
+
+The current target and dependency order are in the [extended specification](PHASE3_FULL_IMPLEMENTATION_SPEC.md). The academic fallback remains the seven-container deployment in `microservices/compose.yml`. The staff stack uses the additional `compose.staff.yml` and its own Compose project and volumes.
+
+| Priority | Status | Evidence or next implementation |
+|---|---|---|
+| P0 academic fallback | Previously verified | The baseline CI run below passed the original Maven and Compose checks. The Phase 3 workflow runs the same demo before the staff demo on an extended commit. |
+| P1 staff authentication and API authorization | Implemented | Identity owns its Flyway schema, staff role and permission grants, device sessions and local security audit events. Gateway and the two existing services check staff tokens in staff mode. The live demo covers revocation, denied requests, independent storage, and the protected Treatment-to-Patient call. |
+| P1 complete clinical workflow | Partial | Current authenticated APIs support patient search/create/read and treatment create/read. Next implement the clinical sheet, authenticated nurse sign-and-lock with a same-transaction audit event, and a verified React route through Gateway. |
+| P2 service expansion | Planned | Add controlled Patient lifecycle and the Orders/Scheduling dependencies, Laboratory, central Audit delivery and search, and read-only Reporting. |
+| P3 submission evidence | Partial | The architecture, setup and video outline exist. Extend them with verified workflows and prepare course report content and presentation-machine evidence. |
+
+Docker Desktop is unavailable on this Windows workstation. Live Compose results belong to the Linux workflow. The original frontend still uses FastAPI. The staff slice currently demonstrates API access control with synthetic seeded roles. Account administration, controlled lifecycle, treatment signatures and central audit collection are separate work.
+
+Local verification passed all 11 Maven tests and packaged the six Spring applications plus the security library. Frontend TypeScript checking and the Vite production build passed. The release scan passed. Record the P0 and staff Compose results against the published commit when the Linux workflow completes.
+
+## Academic fallback checkpoint
+
 **Status on 14 December 2026.** The Spring stack is implemented and verified. All seven containers built and started on Linux GitHub Actions, and the live demo passed. Windows Docker Desktop startup remains unverified on this workstation.
 
 - **Implementation branch** `phase-3-spring-microservices`

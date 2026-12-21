@@ -1,0 +1,11 @@
+server:
+  port: 8083
+spring:
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://127.0.0.1:5543/dialycore_identity}
+    username: ${IDENTITY_DB_USER:dialycore_identity}
+    password: ${IDENTITY_DB_PASSWORD}
+dialycore:
+  identity:
+    private-key: ${IDENTITY_PRIVATE_KEY:file:./identity-private.pem}
+    public-key: ${IDENTITY_PUBLIC_KEY:file:./identity-public.pem}

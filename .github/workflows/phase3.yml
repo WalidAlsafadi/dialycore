@@ -35,3 +35,5 @@ jobs:
       - name: Stop Compose stack
         if: always()
         run: docker compose -f microservices/compose.yml down
+      - name: Verify the opt-in staff stack and security boundaries
+        run: bash microservices/scripts/run_staff_ci.sh

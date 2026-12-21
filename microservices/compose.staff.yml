@@ -1,0 +1,105 @@
+# Add to compose.yml with a distinct project name, such as dialycore-staff.
+x-staff-verification: &staff-verification
+  DIALYCORE_STAFF_ENABLED: "true"
+  DIALYCORE_STAFF_PUBLIC_KEY: file:/run/identity/public.pem
+
+x-public-key: &public-key
+  type: bind
+  source: ${STAFF_PUBLIC_KEY_FILE:?Set STAFF_PUBLIC_KEY_FILE to the public PEM path}
+  target: /run/identity/public.pem
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  identity-db:
+    image: postgres:16-alpine
+    networks: [identity-data]
+    environment:
+      POSTGRES_DB: dialycore_identity
+      POSTGRES_USER: dialycore_identity
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set a synthetic Identity database password}
+    volumes:
+      - identity-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 20s
+
+  identity-service:
+    build:
+      context: .
+      args:
+        MODULE: identity-service
+    init: true
+    networks: [backplane, identity-data]
+    environment:
+      APP_BIND_ADDRESS: 0.0.0.0
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVICE_HOSTNAME: identity-service
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx384m
+      SPRING_PROFILES_ACTIVE: synthetic-staff
+      IDENTITY_DB_URL: jdbc:postgresql://identity-db:5432/dialycore_identity
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set a synthetic Identity database password}
+      IDENTITY_PRIVATE_KEY: file:/run/identity/private.pem
+      IDENTITY_PUBLIC_KEY: file:/run/identity/public.pem
+      DEMO_NURSE_PASSWORD: ${DEMO_NURSE_PASSWORD:?Set a synthetic nurse password}
+      DEMO_PHYSICIAN_PASSWORD: ${DEMO_PHYSICIAN_PASSWORD:?Set a synthetic physician password}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Set a synthetic administrator password}
+    volumes:
+      - *public-key
+      - type: bind
+        source: ${STAFF_PRIVATE_KEY_FILE:?Set STAFF_PRIVATE_KEY_FILE to the private PEM path}
+        target: /run/identity/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8083/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 20s
+
+  patient-service:
+    environment: *staff-verification
+    volumes:
+      - *public-key
+    depends_on:
+      identity-service:
+        condition: service_healthy
+
+  treatment-service:
+    environment: *staff-verification
+    volumes:
+      - *public-key
+    depends_on:
+      identity-service:
+        condition: service_healthy
+
+  gateway:
+    environment:
+      <<: *staff-verification
+      SPRING_PROFILES_ACTIVE: staff
+    volumes:
+      - *public-key
+    depends_on:
+      identity-service:
+        condition: service_healthy
+
+networks:
+  identity-data:
+    internal: true
+
+volumes:
+  identity-db-data:

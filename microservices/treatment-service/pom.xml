@@ -10,6 +10,11 @@
     <artifactId>treatment-service</artifactId>
     <dependencies>
         <dependency>
+            <groupId>org.dialycore</groupId>
+            <artifactId>staff-security</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
