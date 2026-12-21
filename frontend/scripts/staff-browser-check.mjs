@@ -2,8 +2,10 @@ import { randomInt } from "node:crypto";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright";
+import { pathToFileURL } from "node:url";
 
+const playwrightPath = process.env.STAFF_BROWSER_PLAYWRIGHT;
+const { chromium } = await import(playwrightPath ? pathToFileURL(playwrightPath).href : "playwright");
 const address = "http://127.0.0.1:3000";
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--mode", "staff"], { stdio: "inherit" });
 let browser;

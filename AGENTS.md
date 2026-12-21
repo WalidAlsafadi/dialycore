@@ -3,6 +3,7 @@
 ## Scope and architecture
 
 - Use the dedicated `phase-3-spring-microservices` branch for the academic milestone. Read [the submission specification](docs/SUBMISSION_SPEC.md) and [the progress log](docs/IMPLEMENTATION_PROGRESS.md) before changing scope or resuming work.
+- Use the [extended implementation specification](docs/PHASE3_FULL_IMPLEMENTATION_SPEC.md) for Phase 3 expansion. Preserve the P0 fallback and verify the opt-in staff deployment separately.
 - Keep Spring applications, database schemas, Compose configuration, and demonstration tooling in `microservices/`. Preserve the React/FastAPI application, its SQLite database, synthetic-data generator, existing Compose stack, and public demo as a separate baseline.
 - Use the compatible Spring Boot and Spring Cloud versions pinned in the Maven reactor. Route client-facing Patient and Treatment APIs through Spring Cloud Gateway. Externalize configuration in Config Server and use Eureka for discovery.
 - Give each business service its own PostgreSQL schema, credentials, and database. Treatment references a patient by UUID and verifies that reference through Patient Service REST. Prohibit cross-database foreign keys, direct reads from another service's store, and SQLite migration in this milestone.
@@ -19,5 +20,6 @@
 
 - Run `mvn -B -ntp -f microservices/pom.xml verify` for Spring changes.
 - Run the dedicated Compose stack and `python microservices/scripts/demo.py` for changes to runtime behavior, contracts, or infrastructure. Verify the two databases and the REST lookup end to end.
+- For staff workflow changes, run frontend typecheck and build, the staff REST/SQL demo, and its Chrome workflow through Gateway. The Phase 3 CI job runs these after the fallback demo.
 - Check the legacy regression suite with disposable SQLite data when making a release checkpoint or touching shared behavior. Run `python scripts/public_release_check.py` before publication.
 - Record what ran, where it ran, and its result. Distinguish local Docker Desktop, Linux Docker CI, and native runtime evidence.

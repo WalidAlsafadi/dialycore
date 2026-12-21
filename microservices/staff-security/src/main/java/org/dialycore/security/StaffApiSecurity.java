@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.converter.RsaKeyConverters;
@@ -54,7 +56,10 @@ public class StaffApiSecurity {
                         .hasAuthority("treatment.read")
                         .requestMatchers(HttpMethod.POST, "/api/treatment-sheets").hasAuthority("treatment.write")
                         .requestMatchers(HttpMethod.PUT, "/api/treatment-sheets/*").hasAuthority("treatment.write")
-                        .requestMatchers(HttpMethod.POST, "/api/treatment-sheets/*/sign").hasAuthority("treatment.sign")
+                        .requestMatchers(HttpMethod.POST, "/api/treatment-sheets/*/sign").access(
+                                AuthorizationManagers.allOf(
+                                        AuthorityAuthorizationManager.hasRole("NURSE"),
+                                        AuthorityAuthorizationManager.hasAuthority("treatment.sign")))
                         .anyRequest().denyAll())
                 .build();
     }

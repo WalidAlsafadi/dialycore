@@ -18,6 +18,8 @@ The first staff checkpoint `bc96ba6` passed 11 Maven tests, the frontend checks,
 
 The treatment-sheet checkpoint `441984c` passed the local Maven reactor with 13 tests, frontend typecheck, and both default and staff Vite builds. A disposable native PostgreSQL 16 probe verified that Flyway V1/V2 preserved an existing P0 planned session. The [Linux run](https://github.com/WalidAlsafadi/dialycore/actions/runs/50767196090) passed P0 and the protected staff REST and database checks, including one verified signature, a rejected stale write, and treatment audit persistence. Its Chrome test reached the sheet and could not locate the Status field by accessible label. The follow-up associates the label explicitly and reruns the browser check.
 
+The [follow-up run](https://github.com/WalidAlsafadi/dialycore/actions/runs/50768537463) again passed both Compose API demos. Chrome reached the signed sheet and exposed the same labeling issue with the populated Notes field. The next checkpoint labels the sheet controls explicitly, keeps Playwright separate from the locked frontend dependencies in CI, and requires both the nurse role and the signing permission for sign-and-lock.
+
 ## Academic fallback checkpoint
 
 **Status on 14 December 2026.** The Spring stack is implemented and verified. All seven containers built and started on Linux GitHub Actions, and the live demo passed. Windows Docker Desktop startup remains unverified on this workstation.

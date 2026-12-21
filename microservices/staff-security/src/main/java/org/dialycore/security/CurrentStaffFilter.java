@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 final class CurrentStaffFilter extends OncePerRequestFilter {
     private final RestClient identities;
@@ -63,17 +64,19 @@ final class CurrentStaffFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (profile == null || profile.staffId() == null || profile.sessionId() == null || profile.permissions() == null
+        if (profile == null || profile.staffId() == null || profile.sessionId() == null
+                || profile.permissions() == null || profile.roles() == null
                 || profile.displayName() == null || profile.displayName().isBlank()
                 || !profile.staffId().toString().equals(token.getSubject())
                 || !profile.sessionId().toString().equals(token.getClaimAsString("sid"))) {
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             return;
         }
-        var authorities = profile.permissions().stream().map(SimpleGrantedAuthority::new).toList();
+        var authorities = Stream.concat(profile.permissions().stream(), profile.roles().stream().map(role -> "ROLE_" + role))
+                .map(SimpleGrantedAuthority::new).toList();
         context.setAuthentication(new JwtAuthenticationToken(token, authorities, profile.displayName()));
         chain.doFilter(request, response);
     }
 
-    record Profile(UUID staffId, UUID sessionId, String displayName, List<String> permissions) {}
+    record Profile(UUID staffId, UUID sessionId, String displayName, List<String> roles, List<String> permissions) {}
 }

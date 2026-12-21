@@ -32,6 +32,8 @@ python3 -B microservices/scripts/staff_demo.py
     npm ci --no-audit --no-fund
     npm run typecheck
     npm run build -- --mode staff
-    npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.57.0
-    node scripts/staff-browser-check.mjs
+    npm exec --yes --package=playwright@1.57.0 -- bash -c '
+        playwright_dir="$(dirname "$(dirname "$(command -v playwright)")")/playwright"
+        STAFF_BROWSER_PLAYWRIGHT="$playwright_dir/index.mjs" node scripts/staff-browser-check.mjs
+    '
 )

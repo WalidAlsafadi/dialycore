@@ -179,12 +179,13 @@ export default function StaffWorkflow() {
             <Field label="Middle name" name="middleName" />
             <Field label="Last name" name="lastName" required />
             <Field label="Date of birth" name="dateOfBirth" type="date" required />
-            <label className="grid gap-1 text-sm font-medium">Gender
-              <select name="gender" className={control} defaultValue="UNKNOWN">
+            <div className="grid gap-1 text-sm font-medium">
+              <label htmlFor="staff-patient-gender">Gender</label>
+              <select id="staff-patient-gender" name="gender" className={control} defaultValue="UNKNOWN">
                 <option value="UNKNOWN">Unknown</option><option value="FEMALE">Female</option>
                 <option value="MALE">Male</option><option value="OTHER">Other</option>
               </select>
-            </label>
+            </div>
             <Field label="Hospital patient number" name="hospitalPatientNumber" placeholder="DEMO-HOSP-000001" required />
             <Field label="Government ID" name="governmentId" placeholder="DEMO-GOV-00000001" required />
             <Field label="Blood group" name="bloodGroup" />
@@ -272,18 +273,23 @@ function SheetEditor({ sheet, busy, canEdit, canSign, onSave, onSign }: {
               <Field key={name} label={label} name={name} type={type === "text" ? "text" : "number"}
                 step={type === "number" ? "any" : undefined} defaultValue={String(sheet.measurements[name] ?? "")} />
             ))}
-            {flags.map(([name, label]) => <label key={name} className="grid gap-1 text-sm font-medium">{label}
-              <select name={name} defaultValue={sheet.measurements[name] == null ? "" : sheet.measurements[name] ? "yes" : "no"} className={control}>
+            {flags.map(([name, label]) => <div key={name} className="grid gap-1 text-sm font-medium">
+              <label htmlFor={`sheet-${name}`}>{label}</label>
+              <select id={`sheet-${name}`} name={name}
+                defaultValue={sheet.measurements[name] == null ? "" : sheet.measurements[name] ? "yes" : "no"} className={control}>
                 <option value="">Unrecorded</option><option value="yes">Yes</option><option value="no">No</option>
               </select>
-            </label>)}
+            </div>)}
           </div>
-          <label className="grid gap-1 text-sm font-medium">Medication during dialysis
-            <textarea name="medicationDuringDialysis" className={control} defaultValue={String(sheet.measurements.medicationDuringDialysis ?? "")} />
-          </label>
-          <label className="grid gap-1 text-sm font-medium">Notes
-            <textarea name="notes" className={control} defaultValue={String(sheet.measurements.notes ?? "")} />
-          </label>
+          <div className="grid gap-1 text-sm font-medium">
+            <label htmlFor="sheet-medication">Medication during dialysis</label>
+            <textarea id="sheet-medication" name="medicationDuringDialysis" className={control}
+              defaultValue={String(sheet.measurements.medicationDuringDialysis ?? "")} />
+          </div>
+          <div className="grid gap-1 text-sm font-medium">
+            <label htmlFor="sheet-notes">Notes</label>
+            <textarea id="sheet-notes" name="notes" className={control} defaultValue={String(sheet.measurements.notes ?? "")} />
+          </div>
           {canEdit && !sheet.signedAt && <Button className="justify-self-start">Save treatment sheet</Button>}
         </fieldset>
       </form>
