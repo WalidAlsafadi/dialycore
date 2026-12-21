@@ -39,3 +39,71 @@ The approved specification supplies the service boundaries, lifecycle labels and
 Use the current application as the source of clinical field names and presentation. The project defers MFA and SSO, individual machine tracking, dialyzer reprocessing, automatic lab interpretation and reference ranges, uploads, dedicated PDF generation, CSV/Excel and scheduled distribution, advanced audit anchoring, and a full FHIR API. Automated prescriptions, diagnosis, and treatment recommendations are outside scope.
 
 The public branch, runnable academic demo, expanded implementation evidence, diagrammed architecture and data ownership, PDF report content, and video outline support the submission. Record completion of the actual presentation-machine run and video independently.
+
+## Ownership and integration diagrams
+
+```mermaid
+flowchart TB
+    Browser[Staff React]
+    Gateway[Spring Cloud Gateway]
+    Config[Config Server]
+    Registry[Eureka]
+    Browser --> Gateway
+    Config -. service configuration .-> Gateway
+    Registry -. service discovery .-> Gateway
+    Gateway --> Identity[Identity]
+    Gateway --> Patient[Patient]
+    Gateway --> Treatment[Treatment]
+    Gateway -. planned .-> Orders[Orders and Medication]
+    Gateway -. planned .-> Schedule[Scheduling and Resources]
+    Gateway -. planned .-> Lab[Laboratory and Diagnostics]
+    Gateway -. planned .-> Report[Reporting and Analytics]
+    Gateway -. planned .-> Audit[Clinical Audit]
+    Patient -->|current staff permissions| Identity
+    Treatment -->|current staff permissions| Identity
+    Treatment -->|patient verification| Patient
+    Treatment -. prescription and occurrence references .-> Orders
+    Treatment -. occurrence reference .-> Schedule
+    Report -. authorized composition .-> Patient & Treatment & Orders & Schedule & Lab
+    Identity -. planned audit delivery .-> Audit
+    Treatment -. planned audit delivery .-> Audit
+```
+
+The implemented PostgreSQL ownership is one database each for Identity, Patient, and Treatment in the staff project. Orders, Scheduling, Laboratory, and Audit will each own separate stores. Reporting composes authorized source responses.
+
+```mermaid
+erDiagram
+    STAFF_ACCOUNTS ||--o{ STAFF_ACCOUNT_ROLES : grants
+    STAFF_ROLES ||--o{ STAFF_ACCOUNT_ROLES : belongs_to
+    STAFF_ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : includes
+    STAFF_ACCOUNTS ||--o{ STAFF_PERMISSION_OVERRIDES : overrides
+    PERMISSIONS ||--o{ STAFF_PERMISSION_OVERRIDES : includes
+    STAFF_ACCOUNTS ||--o{ DEVICE_SESSIONS : opens
+    DIALYSIS_SESSIONS ||--o{ TREATMENT_AUDIT_OUTBOX : records
+```
+
+The diagram shows physical relationships within service ownership. Treatment's `patient_id`, `signed_by`, and event `actor_id` are UUID references to other services, so they have no cross-database constraints. The Patient owner stores demographics, identifiers and future lifecycle history independent of treatment timing and signatures. The Identity outbox stores security metadata. Treatment stores sheet revision and signature with each source-local audit event.
+
+### Staff authorization in the synthetic demo
+
+| Action | Nurse | Physician | System administrator |
+|---|---|---|---|
+| Search and read patients | Allowed | Allowed | Denied |
+| Register patients | Allowed | Denied | Denied |
+| Read treatment sheets | Allowed | Allowed | Denied |
+| Create, edit, and sign treatment sheets | Allowed while the sheet is unsigned and the transition is valid | Denied | Denied |
+| Issue physician orders | No permission | Permission reserved for the Orders implementation | No permission |
+| Search central clinical audit | Planned permission and service | Planned permission and service | Planned permission and service |
+
+### Course report and video outline
+
+| Time | Evidence to show |
+|---|---|
+| 0–3 minutes | Introduce the academic requirements and distinguish the tested fallback from the staff extension. Show the branch, runtime commit, and scope table. |
+| 3–7 minutes | Explain Gateway, Config Server, Eureka, and database ownership using the topology and ER diagram. Show live registry and config responses. |
+| 7–11 minutes | Run the academic demo. Show Patient and Treatment create/read, REST verification, and the two database queries. |
+| 11–16 minutes | Run staff mode. Demonstrate nurse sign-in, registration and search, recording the session, and signing the stored revision. Show a denied request and audit evidence. |
+| 16–20 minutes | Explain token revocation, transactional audit, the CI checks, and the remaining work on orders, scheduling, labs, reports, lifecycle and central audit. |
+
+Organize the course PDF around requirements traceability, architecture and data ownership, the live request sequence, security and audit, test evidence, and honest limitations. Use the verified build and demo logs from the progress record and capture presentation evidence with synthetic data.

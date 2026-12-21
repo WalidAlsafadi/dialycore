@@ -32,6 +32,21 @@ The default commands above launch the academic fallback. Launch the staff stack 
 
 Supply distinct synthetic passwords via `IDENTITY_DB_PASSWORD`, `DEMO_NURSE_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD`, and `DEMO_ADMIN_PASSWORD`. Keep signing material outside the checkout. Set `STAFF_PRIVATE_KEY_FILE` and `STAFF_PUBLIC_KEY_FILE` to absolute paths for matching PKCS#8 private and X.509 public PEM files readable by the container user. For example, generate them in a private temporary directory with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048` and `openssl pkey -pubout`. The CI script shows a complete isolated setup in [run_staff_ci.sh](scripts/run_staff_ci.sh).
 
+On Windows with OpenSSL on your path, this PowerShell block prepares a fresh presentation session without writing keys or passwords into the checkout. Use the same environment and generated files to restart that Compose project.
+
+```powershell
+$staffDir = Join-Path ([IO.Path]::GetTempPath()) ('dialycore-staff-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $staffDir | Out-Null
+$env:STAFF_PRIVATE_KEY_FILE = Join-Path $staffDir 'private.pem'
+$env:STAFF_PUBLIC_KEY_FILE = Join-Path $staffDir 'public.pem'
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out $env:STAFF_PRIVATE_KEY_FILE
+openssl pkey -in $env:STAFF_PRIVATE_KEY_FILE -pubout -out $env:STAFF_PUBLIC_KEY_FILE
+$env:IDENTITY_DB_PASSWORD = openssl rand -hex 24
+$env:DEMO_NURSE_PASSWORD = openssl rand -hex 24
+$env:DEMO_PHYSICIAN_PASSWORD = openssl rand -hex 24
+$env:DEMO_ADMIN_PASSWORD = openssl rand -hex 24
+```
+
 ```powershell
 docker compose -f microservices/compose.yml -f microservices/compose.staff.yml -p dialycore-staff up --build --wait --wait-timeout 240
 python microservices/scripts/staff_demo.py

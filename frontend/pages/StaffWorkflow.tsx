@@ -100,7 +100,7 @@ export default function StaffWorkflow() {
     setSheets((current) => [updated, ...current.filter(({ sessionId }) => sessionId !== updated.sessionId)]);
   }
 
-  const busyStatus = busy && <p role="status" className="text-sm text-muted-foreground">Working?</p>;
+  const busyStatus = busy && <p role="status" className="text-sm text-muted-foreground">Working&hellip;</p>;
   const errorStatus = error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error}</p>;
 
   if (!staff) return (
@@ -153,7 +153,7 @@ export default function StaffWorkflow() {
               {patients.map((entry) => (
                 <li key={entry.patientId}>
                   <Button variant="ghost" disabled={busy} onClick={() => void run(() => openPatient(entry.patientId))}>
-                    {entry.firstName} {entry.lastName} ? {entry.hospitalPatientNumber}
+                    {entry.firstName} {entry.lastName} &middot; {entry.hospitalPatientNumber}
                   </Button>
                 </li>
               ))}
@@ -195,7 +195,7 @@ export default function StaffWorkflow() {
       {patient && (
         <section className={panel}>
           <h2 className="text-lg font-semibold">{patient.firstName} {patient.lastName}</h2>
-          <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} ? Born {patient.dateOfBirth}</p>
+          <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
           {can("treatment.write") && (
             <Button className="mt-3" disabled={busy} onClick={() => void run(async () => {
               updateSheet(await api.request<Sheet>("/treatment-sheets", "POST", { patientId: patient.patientId }));
@@ -208,7 +208,7 @@ export default function StaffWorkflow() {
                   setSheet(await api.request<Sheet>(`/treatment-sheets/${entry.sessionId}`));
                 })}>
                   {entry.startedAt ? new Date(entry.startedAt).toLocaleString() : "Unstarted treatment"}
-                  {" ? "}{entry.signedAt ? "Signed" : stateLabels[entry.state]}
+                  {" \u00b7 "}{entry.signedAt ? "Signed" : stateLabels[entry.state]}
                 </Button>
               </li>)}
             </ul>
@@ -259,11 +259,12 @@ function SheetEditor({ sheet, busy, canEdit, canSign, onSave, onSign }: {
       }}>
         <fieldset className="grid gap-4" disabled={busy || !canEdit || !!sheet.signedAt || confirming}>
           <div className={grid}>
-            <label className="grid gap-1 text-sm font-medium">Status
-              <select name="state" defaultValue={sheet.state} className={control}>
+            <div className="grid gap-1 text-sm font-medium">
+              <label htmlFor="treatment-sheet-status">Status</label>
+              <select id="treatment-sheet-status" name="state" defaultValue={sheet.state} className={control}>
                 {states.map((state) => <option value={state} key={state}>{stateLabels[state]}</option>)}
               </select>
-            </label>
+            </div>
             <Field label="Actual start" name="startedAt" type="datetime-local" defaultValue={localDateTime(sheet.startedAt)} />
             <Field label="Actual end" name="endedAt" type="datetime-local" defaultValue={localDateTime(sheet.endedAt)} />
             <Field label="Early termination reason" name="terminationReason" defaultValue={sheet.terminationReason ?? ""} />

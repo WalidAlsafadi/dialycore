@@ -6,8 +6,8 @@ The current target and dependency order are in the [extended specification](PHAS
 
 | Priority | Status | Evidence or next implementation |
 |---|---|---|
-| P0 academic fallback | Regression fix in verification | The baseline CI run below passed. The first staff checkpoint built and started P0, but its REST demo reached Treatment before Treatment could discover Patient. The new readiness check waits for Patient discovery, and the workflow still runs P0 before the staff demo. |
-| P1 staff authentication and API authorization | Implemented | Identity owns its Flyway schema, staff role and permission grants, device sessions and local security audit events. Gateway and the two existing services check staff tokens in staff mode. The live demo covers revocation, denied requests, independent storage, and the protected Treatment-to-Patient call. |
+| P0 academic fallback | Passed | The first staff checkpoint reached Treatment before Treatment could discover Patient. The corrected readiness check waits for Patient discovery. The original seven-container demo passed in [Linux CI on the corrected runtime commit](https://github.com/WalidAlsafadi/dialycore/actions/runs/50767196090). |
+| P1 staff authentication and API authorization | Passed in Linux Compose | Identity owns its Flyway schema, staff role and permission grants, device sessions and local security audit events. The live demo verified role separation, direct-port authorization, token rotation and revocation, independent storage, and the protected Treatment-to-Patient call. |
 | P1 complete clinical workflow | Partial | The opt-in React staff mode and Spring endpoints implement patient search/create/read, treatment recording and nurse sign-and-lock with source-local transactional audit. The live browser and API workflows run in Linux CI. Physician order linkage, scheduled occurrences, amendment handling, and central audit review are still open. |
 | P2 service expansion | Planned | Add controlled Patient lifecycle and the Orders/Scheduling dependencies, Laboratory, central Audit delivery and search, and read-only Reporting. |
 | P3 submission evidence | Partial | The architecture, setup and video outline exist. Extend them with verified workflows and prepare course report content and presentation-machine evidence. |
@@ -16,7 +16,7 @@ Docker Desktop is unavailable on this Windows workstation. Live Compose results 
 
 The first staff checkpoint `bc96ba6` passed 11 Maven tests, the frontend checks, nine original FastAPI tests, and the release scan locally. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50765672250) exposed the P0 discovery race before its staff check could start. Record P0 and staff Compose results for the corrected checkpoint before claiming the expansion is verified.
 
-The treatment-sheet checkpoint passed the local Maven reactor with 13 tests, frontend typecheck, and both default and staff Vite builds. Its Linux workflow adds a Chrome sign-in, patient registration and search, treatment edit, and sign-and-lock check alongside the REST and database assertions.
+The treatment-sheet checkpoint `441984c` passed the local Maven reactor with 13 tests, frontend typecheck, and both default and staff Vite builds. A disposable native PostgreSQL 16 probe verified that Flyway V1/V2 preserved an existing P0 planned session. The [Linux run](https://github.com/WalidAlsafadi/dialycore/actions/runs/50767196090) passed P0 and the protected staff REST and database checks, including one verified signature, a rejected stale write, and treatment audit persistence. Its Chrome test reached the sheet and could not locate the Status field by accessible label. The follow-up associates the label explicitly and reruns the browser check.
 
 ## Academic fallback checkpoint
 
