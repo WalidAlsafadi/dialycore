@@ -6,19 +6,23 @@ The current target and dependency order are in the [extended specification](PHAS
 
 | Priority | Status | Evidence or next implementation |
 |---|---|---|
-| P0 academic fallback | Passed | The first staff checkpoint reached Treatment before Treatment could discover Patient. The corrected readiness check waits for Patient discovery. The original seven-container demo passed in [Linux CI on the corrected runtime commit](https://github.com/WalidAlsafadi/dialycore/actions/runs/50767196090). |
+| P0 academic fallback | Passed | The first staff checkpoint reached Treatment before Treatment could discover Patient. The corrected readiness check waits for Patient discovery. The original seven-container demo passed again at `0950c22`. |
 | P1 staff authentication and API authorization | Passed in Linux Compose | Identity owns its Flyway schema, staff role and permission grants, device sessions and local security audit events. The live demo verified role separation, direct-port authorization, token rotation and revocation, independent storage, and the protected Treatment-to-Patient call. |
-| P1 complete clinical workflow | Partial | The opt-in React staff mode and Spring endpoints implement patient search/create/read, treatment recording and nurse sign-and-lock with source-local transactional audit. The live browser and API workflows run in Linux CI. Physician order linkage, scheduled occurrences, amendment handling, and central audit review are still open. |
+| P1 clinical workflow | Verified subset | The opt-in React staff mode passed the Chrome workflow through Gateway for patient registration/search, treatment recording, and nurse sign-and-lock. The API and database demo verified source-local transactional audit. Physician order linkage, scheduled occurrences, amendment handling, and central audit review are still open. |
 | P2 service expansion | Planned | Add controlled Patient lifecycle and the Orders/Scheduling dependencies, Laboratory, central Audit delivery and search, and read-only Reporting. |
 | P3 submission evidence | Partial | The architecture, setup and video outline exist. Extend them with verified workflows and prepare course report content and presentation-machine evidence. |
 
 Docker Desktop is unavailable on this Windows workstation. Live Compose results belong to the Linux workflow. The default frontend still uses FastAPI. Staff mode sends its migrated requests to Spring Gateway. Account administration, controlled lifecycle, central audit collection and audit permission scopes remain separate work.
 
-The first staff checkpoint `bc96ba6` passed 11 Maven tests, the frontend checks, nine original FastAPI tests, and the release scan locally. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50765672250) exposed the P0 discovery race before its staff check could start. Record P0 and staff Compose results for the corrected checkpoint before claiming the expansion is verified.
+The first staff checkpoint `bc96ba6` passed 11 Maven tests, the frontend checks, nine original FastAPI tests, and the release scan locally. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50765672250) exposed the P0 discovery race before its staff check could start.
 
 The treatment-sheet checkpoint `441984c` passed the local Maven reactor with 13 tests, frontend typecheck, and both default and staff Vite builds. A disposable native PostgreSQL 16 probe verified that Flyway V1/V2 preserved an existing P0 planned session. The [Linux run](https://github.com/WalidAlsafadi/dialycore/actions/runs/50767196090) passed P0 and the protected staff REST and database checks, including one verified signature, a rejected stale write, and treatment audit persistence. Its Chrome test reached the sheet and could not locate the Status field by accessible label. The follow-up associates the label explicitly and reruns the browser check.
 
 The [follow-up run](https://github.com/WalidAlsafadi/dialycore/actions/runs/50768537463) again passed both Compose API demos. Chrome reached the signed sheet and exposed the same labeling issue with the populated Notes field. The next checkpoint labels the sheet controls explicitly, keeps Playwright separate from the locked frontend dependencies in CI, and requires both the nurse role and the signing permission for sign-and-lock.
+
+The final runtime checkpoint [`0950c22`](https://github.com/WalidAlsafadi/dialycore/commit/0950c226efc7634da006b380bfd0cf448d2aa6b0) passed 13 Maven tests, frontend typecheck, both Vite builds, and the public-release scan. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50769490876) ran both Compose stacks and passed P0, the authenticated REST and PostgreSQL checks, and the Chrome workflow against Gateway. A separate local Chrome smoke check used synthetic API stubs and did not exercise the Gateway.
+
+**Next milestone.** Give Orders its own database and implement the draft, issued and acknowledged prescription versions. Apply the existing physician and nurse permission boundaries before linking Treatment to an immutable prescription version. Then add Scheduling occurrence references for performed sessions and protected central audit ingestion/search for the existing local outboxes.
 
 ## Academic fallback checkpoint
 
