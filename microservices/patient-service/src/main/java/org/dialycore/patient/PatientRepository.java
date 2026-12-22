@@ -66,10 +66,11 @@ class PatientRepository {
     }
 
     Optional<Patient.Reference> findReference(UUID id) {
-        return jdbc.sql("SELECT patient_id, hospital_patient_number FROM patients WHERE patient_id = :id")
+        return jdbc.sql("SELECT patient_id, hospital_patient_number, status FROM patients WHERE patient_id = :id")
                 .param("id", id)
                 .query((row, index) -> new Patient.Reference(
-                        row.getObject("patient_id", UUID.class), row.getString("hospital_patient_number")))
+                        row.getObject("patient_id", UUID.class), row.getString("hospital_patient_number"),
+                        row.getString("status")))
                 .optional();
     }
 

@@ -5,9 +5,9 @@ spring:
     url: ${PATIENT_DB_URL:jdbc:postgresql://127.0.0.1:5541/dialycore_patient}
     username: ${PATIENT_DB_USER:dialycore_patient}
     password: ${PATIENT_DB_PASSWORD:}
-  sql:
-    init:
-      mode: always
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: "0"
 management:
   info:
     env:

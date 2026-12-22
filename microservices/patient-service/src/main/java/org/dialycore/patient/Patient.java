@@ -38,5 +38,5 @@ record Patient(
             @Pattern(regexp = "(A|B|AB|O)[+-]") String bloodGroup
     ) {}
 
-    record Reference(UUID patientId, String hospitalPatientNumber) {}
+    record Reference(UUID patientId, String hospitalPatientNumber, String status) {}
 }

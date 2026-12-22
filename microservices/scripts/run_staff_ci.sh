@@ -37,3 +37,10 @@ python3 -B microservices/scripts/staff_demo.py
         STAFF_BROWSER_PLAYWRIGHT="$playwright_dir/index.mjs" node scripts/staff-browser-check.mjs
     '
 )
+
+export ORDERS_DB_PASSWORD="$(openssl rand -hex 24)"
+export ORDERS_COMPOSE_PROJECT=dialycore-staff
+compose=(docker compose -f microservices/compose.yml -f microservices/compose.staff.yml
+    -f microservices/compose.orders.yml -p "$ORDERS_COMPOSE_PROJECT")
+"${compose[@]}" up --build --wait --wait-timeout 240
+python3 -B microservices/scripts/orders_demo.py

@@ -3,8 +3,10 @@ package org.dialycore.treatment;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.util.List;
@@ -27,19 +30,28 @@ import java.util.UUID;
 class TreatmentSheetController {
     private final TreatmentSheets sheets;
     private final PatientClient patients;
+    private final OrdersPrescriptionClient prescriptions;
+    private final boolean ordersRequired;
 
-    TreatmentSheetController(TreatmentSheets sheets, PatientClient patients) {
+    TreatmentSheetController(TreatmentSheets sheets, PatientClient patients, OrdersPrescriptionClient prescriptions,
+                             @Value("${dialycore.orders.required:false}") boolean ordersRequired) {
         this.sheets = sheets;
         this.patients = patients;
+        this.prescriptions = prescriptions;
+        this.ordersRequired = ordersRequired;
     }
 
     @PostMapping
     ResponseEntity<TreatmentSheet> create(@RequestBody @Valid TreatmentSheet.Create body,
                                          @RequestHeader(HttpHeaders.AUTHORIZATION) String bearer,
                                          @RequestHeader(value = "X-Request-Id", required = false) UUID requestId,
+                                         @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
                                          JwtAuthenticationToken actor) {
-        patients.verify(body.patientId(), bearer);
-        TreatmentSheet sheet = sheets.create(body, actor, correlation(requestId));
+        if (ordersRequired && key == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
+        }
+        verifyPatient(body.patientId(), bearer);
+        TreatmentSheet sheet = sheets.create(body, actor, correlation(requestId), key);
         return ResponseEntity.created(URI.create("/api/treatment-sheets/" + sheet.sessionId())).body(sheet);
     }
 
@@ -57,9 +69,27 @@ class TreatmentSheetController {
 
     @PutMapping("/{id}")
     TreatmentSheet update(@PathVariable UUID id, @RequestBody @Valid TreatmentSheet.Update body,
+                          @RequestHeader(HttpHeaders.AUTHORIZATION) String bearer,
                           @RequestHeader(value = "X-Request-Id", required = false) UUID requestId,
                           JwtAuthenticationToken actor) {
-        return sheets.update(id, body, actor, correlation(requestId));
+        var current = sheets.get(id);
+        if (current.revision() != body.revision() || current.signedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The treatment sheet changed or is locked");
+        }
+        boolean starting = ordersRequired && current.state() == TreatmentSheet.State.DRAFT
+                && body.state() == TreatmentSheet.State.IN_PROGRESS;
+        if (!starting && body.prescriptionVersionId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A prescription version is linked only when starting");
+        }
+        TreatmentSheet.PrescribedSettings verified = null;
+        if (starting) {
+            if (body.prescriptionVersionId() == null) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "An issued prescription version is required");
+            }
+            verifyPatient(current.patientId(), bearer);
+            verified = prescriptions.verify(body.prescriptionVersionId(), current.patientId(), bearer);
+        }
+        return sheets.update(id, body, actor, correlation(requestId), verified);
     }
 
     @PostMapping("/{id}/sign")
@@ -71,5 +101,12 @@ class TreatmentSheetController {
 
     private static UUID correlation(UUID requestId) {
         return requestId == null ? UUID.randomUUID() : requestId;
+    }
+
+    private void verifyPatient(UUID patientId, String bearer) {
+        var patient = patients.verify(patientId, bearer);
+        if (ordersRequired && !"ACTIVE".equals(patient.status())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient ACTIVE status could not be confirmed");
+        }
     }
 }

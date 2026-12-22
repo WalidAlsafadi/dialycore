@@ -1,0 +1,7 @@
+server:
+  port: 8084
+spring:
+  datasource:
+    url: ${ORDERS_DB_URL:jdbc:postgresql://127.0.0.1:5544/dialycore_orders}
+    username: ${ORDERS_DB_USER:dialycore_orders}
+    password: ${ORDERS_DB_PASSWORD}

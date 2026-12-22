@@ -20,7 +20,7 @@ TREATMENT = GATEWAY + "/api/dialysis-sessions"
 SHEETS = GATEWAY + "/api/treatment-sheets"
 
 
-def call(url, *, body=None, token=None, expected=200, method=None):
+def call(url, *, body=None, token=None, expected=200, method=None, key=None):
     headers = {"Accept": "application/json"}
     data = None
     if body is not None:
@@ -28,6 +28,8 @@ def call(url, *, body=None, token=None, expected=200, method=None):
         data = json.dumps(body).encode()
     if token:
         headers["Authorization"] = "Bearer " + token
+    if key:
+        headers["Idempotency-Key"] = str(key)
     try:
         response = urlopen(Request(url, data, headers, method=method), timeout=10)
     except HTTPError as error:

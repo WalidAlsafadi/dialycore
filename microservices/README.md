@@ -77,6 +77,26 @@ For the browser workflow, start Vite with `npm --prefix frontend run dev -- --mo
 
 Treatment migrates its schema with Flyway and retains the P0 records. The three sheet writes record source-local audit events in the same transaction. Orders, Scheduling, post-signature amendments, and central audit collection are separate milestones. Refer to [the extended scope](../docs/PHASE3_FULL_IMPLEMENTATION_SPEC.md) and [the progress record](../docs/IMPLEMENTATION_PROGRESS.md).
 
+### Optional Clinical Orders checkpoint
+
+Use the staff key and password environment above, set `ORDERS_DB_PASSWORD` to a generated synthetic PostgreSQL password, and start a separate Compose project. Stop any other DialyCore project using ports 8088, 8888, and 8761 before starting.
+
+```powershell
+$env:ORDERS_DB_PASSWORD = openssl rand -hex 24
+$files = @('-f', 'microservices/compose.yml', '-f', 'microservices/compose.staff.yml',
+           '-f', 'microservices/compose.orders.yml', '-p', 'dialycore-orders')
+docker compose @files up --build --wait --wait-timeout 240
+python -B microservices/scripts/orders_demo.py
+docker compose @files down
+```
+
+- Physicians create drafts at `POST /api/prescriptions`, using an `Idempotency-Key` UUID and a patient UUID. Passing the existing `prescriptionId` creates a new draft version under that prescription.
+- Physicians issue with `POST /api/prescriptions/{versionId}/issue`. Issuing a replacement preserves prior settings and marks the previous issued version superseded. Physicians can discontinue an issued version. Nurses acknowledge one specific issued version with `POST /api/prescriptions/{versionId}/acknowledgments`. Acknowledgment leaves the global status ISSUED.
+- `GET /api/prescriptions?patientId={id}`, `GET /api/prescriptions/{versionId}`, and `POST /api/prescriptions/{versionId}/discontinue` are **proposed route names** for the approved history, read and discontinuation behaviors. Orders owns the records and uses local transactional outbox events. The internal version lookup stays off Gateway.
+- In the Orders overlay, Treatment requires a UUID `Idempotency-Key` on draft creation. A start requires an active patient and an issued version acknowledged by the calling nurse. Include `prescriptionVersionId` on the update to IN_PROGRESS. Treatment retains the version and approved settings locally. The earlier staff Compose profile still supports its existing browser workflow.
+
+The Orders overlay currently has API demonstration coverage. Medication catalog and course workflows, the staff browser Orders controls, Scheduling and Vascular Access source validation, authorized emergency exceptions, and central outbox delivery remain separate work. Existing Patient records with no lifecycle status remain unclassified and are ineligible in the Orders overlay until their status is established. New registrations default to ACTIVE.
+
 ### Academic fallback topology
 
 ```mermaid

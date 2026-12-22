@@ -23,7 +23,9 @@ record TreatmentSheet(
         int revision,
         UUID signedBy,
         String signerName,
-        OffsetDateTime signedAt
+        OffsetDateTime signedAt,
+        UUID prescriptionVersionId,
+        PrescribedSettings prescriptionSnapshot
 ) {
     enum State {
         DRAFT, IN_PROGRESS, COMPLETED, TERMINATED_EARLY;
@@ -50,8 +52,13 @@ record TreatmentSheet(
             OffsetDateTime startedAt,
             OffsetDateTime endedAt,
             @Size(max = 500) String terminationReason,
-            @NotNull @Valid Measurements measurements
+            @NotNull @Valid Measurements measurements,
+            UUID prescriptionVersionId
     ) {
+        Update(Integer revision, State state, OffsetDateTime startedAt, OffsetDateTime endedAt,
+               String terminationReason, Measurements measurements) {
+            this(revision, state, startedAt, endedAt, terminationReason, measurements, null);
+        }
         boolean validTiming() {
             if (state == State.TERMINATED_EARLY && (terminationReason == null || terminationReason.isBlank())) {
                 return false;
@@ -66,6 +73,10 @@ record TreatmentSheet(
             };
         }
     }
+
+    record PrescribedSettings(BigDecimal dryWeightKg, BigDecimal orderedDurationHours, Integer frequencyPerWeek,
+                              Integer bloodFlowMlMin, Integer dialysateFlowMlMin, String dialyzerType,
+                              String anticoagulationPlan, String notes) {}
 
     record Measurements(
             @Size(max = 100) String heparinType,

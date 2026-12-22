@@ -57,5 +57,9 @@ class PatientClient {
         return reference;
     }
 
-    record Reference(UUID patientId, String hospitalPatientNumber) {}
+    record Reference(UUID patientId, String hospitalPatientNumber, String status) {
+        Reference(UUID patientId, String hospitalPatientNumber) {
+            this(patientId, hospitalPatientNumber, null);
+        }
+    }
 }

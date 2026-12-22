@@ -35,17 +35,36 @@ class TreatmentSheets {
                 row.getInt("revision"),
                 row.getObject("signed_by", UUID.class),
                 row.getString("signer_name"),
-                row.getObject("signed_at", OffsetDateTime.class));
+                row.getObject("signed_at", OffsetDateTime.class),
+                row.getObject("prescription_version_id", UUID.class),
+                snapshot(row.getString("prescription_snapshot")));
     }
 
     @Transactional
-    TreatmentSheet create(TreatmentSheet.Create body, JwtAuthenticationToken actor, UUID requestId) {
+    TreatmentSheet create(TreatmentSheet.Create body, JwtAuthenticationToken actor, UUID requestId, UUID key) {
+        UUID id = UUID.randomUUID();
+        if (key != null && db.sql("""
+                INSERT INTO treatment_sheet_request (actor_id, request_key, patient_id, planned_start_at, session_id)
+                VALUES (:actor, :key, :patient, :planned, :id) ON CONFLICT DO NOTHING
+                """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
+                .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("id", id).update() == 0) {
+            return db.sql("""
+                    SELECT session_id FROM treatment_sheet_request
+                    WHERE actor_id = :actor AND request_key = :key AND patient_id = :patient
+                        AND planned_start_at IS NOT DISTINCT FROM CAST(:planned AS timestamptz)
+                    """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
+                    .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .query(UUID.class).optional().map(this::get)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Idempotency key was already used for different request data"));
+        }
         var sheet = db.sql("""
                 INSERT INTO dialysis_sessions
                     (session_id, patient_id, kind, planned_start_at, clinical_state, clinical_values)
                 VALUES (:id, :patient, 'PERFORMED', :planned, 'DRAFT', '{}'::jsonb)
                 RETURNING *
-                """).param("id", UUID.randomUUID()).param("patient", body.patientId())
+                """).param("id", id).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
                 .query(rowMapper).single();
         audit("SHEET_CREATED", sheet, actor, requestId);
@@ -68,7 +87,8 @@ class TreatmentSheets {
     }
 
     @Transactional
-    TreatmentSheet update(UUID id, TreatmentSheet.Update body, JwtAuthenticationToken actor, UUID requestId) {
+    TreatmentSheet update(UUID id, TreatmentSheet.Update body, JwtAuthenticationToken actor, UUID requestId,
+                          TreatmentSheet.PrescribedSettings verified) {
         if (!body.validTiming()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Session timing or termination reason is invalid");
         }
@@ -76,16 +96,34 @@ class TreatmentSheets {
         if (!current.state().canMoveTo(body.state())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Treatment state transition is unavailable");
         }
+        if (current.revision() != body.revision() || current.signedAt() != null) throw changedOrLocked();
+        var prescribed = verified == null ? current.prescriptionSnapshot() : verified;
+        var values = json.valueToTree(body.measurements());
+        if (prescribed != null && prescribed.dryWeightKg() != null) {
+            var weight = body.measurements().targetWeightKg();
+            if (weight != null && weight.compareTo(prescribed.dryWeightKg()) != 0) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Recorded target weight must match the linked prescription");
+            }
+            if (values instanceof tools.jackson.databind.node.ObjectNode object) {
+                object.put("targetWeightKg", prescribed.dryWeightKg());
+            }
+        }
         var updated = db.sql("""
                 UPDATE dialysis_sessions SET clinical_state = :state, started_at = :started, ended_at = :ended,
-                    termination_reason = :reason, clinical_values = CAST(:measurements AS jsonb), revision = revision + 1
+                    termination_reason = :reason, clinical_values = CAST(:measurements AS jsonb),
+                    prescription_version_id = coalesce(:version, prescription_version_id),
+                    prescription_snapshot = coalesce(CAST(:snapshot AS jsonb), prescription_snapshot),
+                    revision = revision + 1
                 WHERE session_id = :id AND revision = :revision AND signed_at IS NULL
                 RETURNING *
                 """).param("id", id).param("revision", body.revision()).param("state", body.state().name())
                 .param("started", body.startedAt(), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("ended", body.endedAt(), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("reason", body.terminationReason(), Types.VARCHAR)
-                .param("measurements", json.writeValueAsString(body.measurements()))
+                .param("version", verified == null ? null : body.prescriptionVersionId(), Types.OTHER)
+                .param("snapshot", verified == null ? null : json.writeValueAsString(verified), Types.VARCHAR)
+                .param("measurements", json.writeValueAsString(values))
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::changedOrLocked);
         audit("SHEET_UPDATED", updated, actor, requestId);
         return updated;
@@ -107,6 +145,10 @@ class TreatmentSheets {
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::changedOrLocked);
         audit("SHEET_SIGNED", signed, actor, requestId);
         return signed;
+    }
+
+    private TreatmentSheet.PrescribedSettings snapshot(String value) {
+        return value == null ? null : json.readValue(value, TreatmentSheet.PrescribedSettings.class);
     }
 
     private void audit(String action, TreatmentSheet sheet, JwtAuthenticationToken actor, UUID requestId) {

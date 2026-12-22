@@ -1,0 +1,26 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: patients
+              uri: lb://patient-service
+              predicates:
+                - Path=/api/patients,/api/patients/{id}
+            - id: dialysis-sessions
+              uri: lb://treatment-service
+              predicates:
+                - Path=/api/dialysis-sessions,/api/dialysis-sessions/{id}
+            - id: identity
+              uri: lb://identity-service
+              predicates:
+                - Path=/api/identity/**
+            - id: treatment-sheets
+              uri: lb://treatment-service
+              predicates:
+                - Path=/api/treatment-sheets,/api/treatment-sheets/**
+            - id: prescriptions
+              uri: lb://orders-service
+              predicates:
+                - Path=/api/prescriptions,/api/prescriptions/**

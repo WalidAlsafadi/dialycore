@@ -46,6 +46,15 @@ public class StaffApiSecurity {
                 .addFilterAfter(new CurrentStaffFilter(loadBalancer.getObject()), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/prescriptions", "/api/prescriptions/*", "/internal/prescriptions/*")
+                        .hasAuthority("orders.read")
+                        .requestMatchers(HttpMethod.POST, "/api/prescriptions", "/api/prescriptions/*/issue",
+                                "/api/prescriptions/*/discontinue").access(AuthorizationManagers.allOf(
+                                AuthorityAuthorizationManager.hasRole("PHYSICIAN"),
+                                AuthorityAuthorizationManager.hasAuthority("orders.issue")))
+                        .requestMatchers(HttpMethod.POST, "/api/prescriptions/*/acknowledgments").access(
+                                AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasRole("NURSE"),
+                                        AuthorityAuthorizationManager.hasAuthority("orders.acknowledge")))
                         .requestMatchers(HttpMethod.GET, "/api/patients", "/api/patients/*", "/internal/patients/*")
                         .hasAuthority("patient.read")
                         .requestMatchers(HttpMethod.POST, "/api/patients").hasAuthority("patient.create")

@@ -51,7 +51,7 @@ class PatientControllerTest {
         when(repository.find(id)).thenReturn(Optional.of(patient));
         when(repository.search("Testpatient", 25, 0)).thenReturn(List.of(patient));
         when(repository.findReference(id)).thenReturn(Optional.of(
-                new Patient.Reference(id, patient.hospitalPatientNumber())));
+                new Patient.Reference(id, patient.hospitalPatientNumber(), "ACTIVE")));
 
         mvc.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON).content(INPUT))
                 .andExpect(status().isCreated())

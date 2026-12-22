@@ -1,0 +1,75 @@
+# Layer over compose.yml and compose.staff.yml.
+services:
+  orders-db:
+    image: postgres:16-alpine
+    networks: [orders-data]
+    environment:
+      POSTGRES_DB: dialycore_orders
+      POSTGRES_USER: dialycore_orders
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:?Set a synthetic Orders database password}
+    volumes:
+      - orders-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  orders-service:
+    build:
+      context: .
+      args:
+        MODULE: orders-service
+    init: true
+    networks: [backplane, orders-data]
+    environment:
+      APP_BIND_ADDRESS: 0.0.0.0
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVICE_HOSTNAME: orders-service
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx384m
+      ORDERS_DB_URL: jdbc:postgresql://orders-db:5432/dialycore_orders
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Set a synthetic Orders database password}
+      DIALYCORE_STAFF_PUBLIC_KEY: file:/run/identity/public.pem
+    volumes:
+      - type: bind
+        source: ${STAFF_PUBLIC_KEY_FILE:?Set STAFF_PUBLIC_KEY_FILE to the public PEM path}
+        target: /run/identity/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      orders-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8084/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  treatment-service:
+    environment:
+      DIALYCORE_ORDERS_REQUIRED: "true"
+    depends_on:
+      orders-service:
+        condition: service_healthy
+
+  gateway:
+    environment:
+      SPRING_PROFILES_ACTIVE: staff,orders
+    depends_on:
+      orders-service:
+        condition: service_healthy
+
+networks:
+  orders-data:
+    internal: true
+
+volumes:
+  orders-db-data:

@@ -1,5 +1,15 @@
 # DialyCore implementation progress
 
+## Clinical Orders checkpoint, 22 December 2026
+
+The [approved implementation contract](APPROVED_IMPLEMENTATION_CONTRACT.md) supersedes the older global acknowledgment design. First increment implemented versioned dialysis prescriptions on a dedicated PostgreSQL database. Physician issue and discontinuation require the physician role and current permission, and nurse acknowledgments are unique per staff UUID and version. Replacement issuance supersedes the previous version under the prescription lock. Clinical parameters remain intact. Draft creation uses a UUID idempotency key and successful writes append a local outbox event in the same transaction.
+
+The opt-in Orders Compose overlay activates verified linking on Treatment start. Treatment rechecks Patient eligibility and verifies the exact version and caller's acknowledgment over direct discovery-backed REST. It saves the version UUID and settings snapshot, including the prescribed target weight when present. New Patient rows default to ACTIVE. Previously unclassified Patient rows retain their data and are blocked in this overlay until an authorized lifecycle decision assigns their status. Existing academic and staff modes remain available as separate deployments.
+
+**Verification so far.** The Windows Maven reactor passed 15 tests, including the new fail-closed eligibility and verified-snapshot tests. The Linux workflow runs P0 and the prior staff browser demo, then activates the Orders overlay and runs the new synthetic REST/SQL scenario. Record the published run outcome before claiming full live verification. Docker Desktop remains unavailable on this workstation.
+
+**Approved design still open.** Medication catalog and order workflows, activation and deactivation permissions, treatment administration, scheduling and vascular-access checks, emergency-start exceptions, and central audit delivery remain open. The contract does not enumerate medication course state codes or select the local catalog approvers. Keep approval grants denied by default and record a policy decision before enabling catalog approval. The two new prescription read locations and the discontinue operation are documented as proposed route names in the [demo guide](../microservices/README.md#optional-clinical-orders-checkpoint).
+
 ## Extended Phase 3 checkpoint, 21 December 2026
 
 The current target and dependency order are in the [extended specification](PHASE3_FULL_IMPLEMENTATION_SPEC.md). The academic fallback remains the seven-container deployment in `microservices/compose.yml`. The staff stack uses the additional `compose.staff.yml` and its own Compose project and volumes.
