@@ -21,6 +21,7 @@
         <module>identity-service</module>
         <module>staff-security</module>
         <module>orders-service</module>
+        <module>scheduling-service</module>
     </modules>
     <properties>
         <java.version>21</java.version>

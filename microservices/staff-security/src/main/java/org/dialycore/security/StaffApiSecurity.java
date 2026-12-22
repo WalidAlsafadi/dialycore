@@ -46,6 +46,19 @@ public class StaffApiSecurity {
                 .addFilterAfter(new CurrentStaffFilter(loadBalancer.getObject()), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/internal/schedule-occurrences/*")
+                        .hasAuthority("scheduling.lookup")
+                        .requestMatchers(HttpMethod.GET, "/api/schedule-rooms", "/api/schedule-rooms/*",
+                                "/api/schedule-rooms/*/capacity-overrides", "/api/recurring-schedules",
+                                "/api/recurring-schedules/*", "/api/schedule-occurrences", "/api/schedule-occurrences/*",
+                                "/api/schedule-exceptions", "/api/schedule-exceptions/*")
+                        .hasAuthority("scheduling.read")
+                        .requestMatchers(HttpMethod.POST, "/api/schedule-rooms", "/api/schedule-rooms/*/capacity-overrides")
+                        .hasAuthority("scheduling.resources")
+                        .requestMatchers(HttpMethod.POST, "/api/recurring-schedules", "/api/schedule-occurrences",
+                                "/api/schedule-exceptions").hasAuthority("scheduling.book")
+                        .requestMatchers(HttpMethod.PATCH, "/api/schedule-occurrences/*/status")
+                        .hasAuthority("scheduling.outcomes")
                         .requestMatchers(HttpMethod.GET, "/api/prescriptions", "/api/prescriptions/*", "/internal/prescriptions/*")
                         .hasAuthority("orders.read")
                         .requestMatchers(HttpMethod.GET, "/api/medications", "/api/medications/variants")

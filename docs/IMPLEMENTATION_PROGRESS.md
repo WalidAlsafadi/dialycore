@@ -1,5 +1,15 @@
 # DialyCore implementation progress
 
+## Scheduling & Resources first checkpoint, 22 December 2026
+
+**Implemented.** Scheduling is an opt-in Spring service discovered through Eureka, configured by Config Server, and backed by a private PostgreSQL database with its own Flyway V1. It owns rooms and aggregate machine counts, recurring versions and slots, dated occurrences, exceptions, and dated capacity overrides. Public routes go through Gateway. The service enforces current permissions, forwards the authenticated actor for Patient REST verification on new plans and bookings, and exposes a separate permission-protected occurrence reference on the private backplane. Identity Flyway V4 declares the Scheduling permissions with zero default grants.
+
+**History and concurrency.** Booking, explicit replacement, recurrence changes and capacity overrides share one transaction-scoped PostgreSQL lock across service replicas. A booking checks the room, date and period before insertion. An override below existing reservations flags the conflict and preserves those appointments. MISSED and ATTENDED remain independent; an explicit reschedule creates a linked replacement while preserving an original MISSED result. Version changes roll back if a replacement exceeds capacity. Successful writes and minimal outbox events commit together.
+
+**Open decisions.** Scheduling role assignments, patient-context grants, trusted Treatment identity for lookup, operational period names and timing, facility timezone, and attendance/correction policy still need approval. This increment uses explicit date materialization with no automatic horizon, future-effective recurrence replacements, and an explicit reason for cancellation or replacement. Proposed API names, recurrence and exception codes, and other initial behavior are recorded in the [Scheduling guide](../microservices/README.md#optional-scheduling-checkpoint).
+
+**Local verification.** On Windows, `mvn -B -ntp -f microservices/pom.xml verify` passed 20 tests with zero failures, errors or skips, including five focused Scheduling tests. Frontend typecheck and both Vite builds passed. The nine original FastAPI tests passed on disposable SQLite in 44.59 seconds with one Starlette deprecation warning. Compose v2.40.3 validated all four files together. Python syntax, CI shell syntax, `git diff --check`, and the public-release scan passed. The live Compose scenario is wired into Phase 3 CI after P0, staff and Orders. The result will be recorded after the job completes.
+
 ## Clinical Orders checkpoint, 22 December 2026
 
 The [approved implementation contract](APPROVED_IMPLEMENTATION_CONTRACT.md) supersedes the older global acknowledgment design. First increment implemented versioned dialysis prescriptions on a dedicated PostgreSQL database. Physician issue and discontinuation require the physician role and current permission, and nurse acknowledgments are unique per staff UUID and version. Replacement issuance supersedes the previous version under the prescription lock. Clinical parameters remain intact. Draft creation uses a UUID idempotency key and successful writes append a local outbox event in the same transaction.
@@ -16,7 +26,7 @@ The opt-in Orders Compose overlay activates verified linking on Treatment start.
 
 **Decisions still open.** No default role receives catalog approval or submission. Confirm the designated catalog actors and approved course-state wire codes before general rollout. Course completion and automatic lifecycle effects of a substitution require a policy decision. Treatment administration, Scheduling linkage, Vascular Access prerequisites, authorized emergency starts, patient-scope authorization beyond the synthetic unit, and central audit delivery remain open. The [demo guide](../microservices/README.md#optional-clinical-orders-checkpoint) distinguishes approved workflows from proposed route names and wire codes.
 
-**Next implementation.** Build the approved Scheduling occurrence model and its protected reference lookup while retaining the academic fallback. Use that dependency for the next Treatment integration, including required access verification. Resolve the catalog designation and course policy before staff-facing Orders controls are enabled.
+The first Scheduling checkpoint above implements occurrence ownership and lookup. Treatment linkage and access verification remain later work. Resolve the catalog designation and course policy before staff-facing Orders controls are enabled.
 
 ## Extended Phase 3 checkpoint, 21 December 2026
 

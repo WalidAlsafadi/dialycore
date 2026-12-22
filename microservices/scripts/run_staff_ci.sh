@@ -45,3 +45,8 @@ compose=(docker compose -f microservices/compose.yml -f microservices/compose.st
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/orders_demo.py
 python3 -B microservices/scripts/medications_demo.py
+
+export SCHEDULING_DB_PASSWORD="$(openssl rand -hex 24)"
+compose+=( -f microservices/compose.scheduling.yml )
+"${compose[@]}" up --build --wait --wait-timeout 240
+python3 -B microservices/scripts/scheduling_demo.py

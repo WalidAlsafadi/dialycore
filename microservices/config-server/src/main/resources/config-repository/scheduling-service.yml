@@ -1,0 +1,10 @@
+server:
+  port: 8085
+dialycore:
+  scheduling:
+    zone: ${SCHEDULING_ZONE:UTC}
+spring:
+  datasource:
+    url: ${SCHEDULING_DB_URL:jdbc:postgresql://127.0.0.1:5545/dialycore_scheduling}
+    username: ${SCHEDULING_DB_USER:dialycore_scheduling}
+    password: ${SCHEDULING_DB_PASSWORD}

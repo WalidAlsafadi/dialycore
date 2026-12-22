@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: scheduling-service
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://127.0.0.1:8888}
+  cloud:
+    config:
+      request-connect-timeout: 3000
+      request-read-timeout: 5000
+dialycore:
+  staff:
+    enabled: true

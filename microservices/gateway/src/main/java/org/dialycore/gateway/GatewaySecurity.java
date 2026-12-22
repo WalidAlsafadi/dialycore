@@ -42,6 +42,10 @@ class GatewaySecurity {
                                 "/api/treatment-sheets", "/api/treatment-sheets/**",
                                 "/api/prescriptions", "/api/prescriptions/**",
                                 "/api/medications", "/api/medications/**",
+                                "/api/schedule-rooms", "/api/schedule-rooms/**",
+                                "/api/recurring-schedules", "/api/recurring-schedules/**",
+                                "/api/schedule-occurrences", "/api/schedule-occurrences/**",
+                                "/api/schedule-exceptions", "/api/schedule-exceptions/**",
                                 "/api/medication-orders", "/api/medication-orders/**").authenticated()
                         .anyExchange().permitAll())
                 .build();

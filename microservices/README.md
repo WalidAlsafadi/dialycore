@@ -111,6 +111,25 @@ The routes beyond the named contract examples and the displayed medication cours
 
 Catalog submission and approval require separate proposed authorities, `orders.catalog.submit` and `orders.catalog.approve`. Synthetic roles receive neither by default. The Linux medication test assigns them only to designated actors in disposable CI Identity data. The deployment owner still needs to approve catalog authority assignments. No catalog approval or hospital policy is inferred from the staff role.
 
+### Optional Scheduling checkpoint
+
+Use the staff and Orders environment above. Set `SCHEDULING_DB_PASSWORD` to a generated synthetic database password and add `-f microservices/compose.scheduling.yml` after the Orders overlay and before the project flag. Run `docker compose @files up --build --wait --wait-timeout 240` with that file list. Scheduling PostgreSQL and the service port remain private. The Linux CI script runs `scheduling_demo.py` with designated grants and synthetic fixture data in its disposable project.
+
+| Operation | Proposed Gateway route | Authority |
+|---|---|---|
+| Create or read rooms | `POST /api/schedule-rooms`, `GET /api/schedule-rooms[/{id}]` | `scheduling.resources` for creation, `scheduling.read` for reads |
+| Append or read dated capacity overrides | `POST /api/schedule-rooms/{id}/capacity-overrides`, `GET /api/schedule-rooms/{id}/capacity-overrides?date=YYYY-MM-DD` | Resources for writes, read for reads |
+| Create a recurring version or read history | `POST /api/recurring-schedules`, `GET /api/recurring-schedules?patientId={id}`, `GET /api/recurring-schedules/{id}` | `scheduling.book` for creation, read for reads |
+| Book or read occurrences | `POST /api/schedule-occurrences`, `GET /api/schedule-occurrences?patientId={id}`, `GET /api/schedule-occurrences/{id}` | Book for creation, read for reads |
+| Record attendance, absence or cancellation | `PATCH /api/schedule-occurrences/{id}/status` | `scheduling.outcomes` |
+| Explicitly reschedule or read exception history | `POST /api/schedule-exceptions`, `GET /api/schedule-exceptions?occurrenceId={id}`, `GET /api/schedule-exceptions/{id}` | Book for rescheduling, read for reads |
+
+Writes take a UUID `Idempotency-Key`. Plans, bookings, and replacements also require the caller to pass Patient Service's protected eligibility lookup. Service-internal `GET /internal/schedule-occurrences/{id}` needs the separate proposed `scheduling.lookup` grant. It returns the occurrence UUID, patient UUID, date, period, and status through the private backplane. No Scheduling grants are seeded. The demo grants do not establish hospital role or patient-scope policy.
+
+An occurrence is explicitly booked for a date using an applicable slot, or using a patient, room, date and period for an ad hoc appointment. Periods are opaque case-insensitive codes. A capacity drop is recorded with a reason and a `capacityConflict` flag if it is below the current reservation count. Only an explicit rescheduling request creates a replacement for a missed appointment.
+
+The initial recurring-version API encodes open and superseded versions as `OPEN` and `SUPERSEDED`. A future-effective revision requires the latest schedule ID and a reason. It replaces eligible materialized dates, records removed slots as cancellations, and rejects ambiguous period moves. A transaction preserves the previous plan and bookings if revised capacity is unavailable. New dates or weekdays require explicit materialization. Recurrence cutoff uses `SCHEDULING_ZONE`, which defaults to UTC for synthetic verification. The operational timezone, planning horizon, window for outcomes, permanent room activation workflow, and approved cause codes remain policy decisions.
+
 ### Academic fallback topology
 
 ```mermaid
@@ -140,7 +159,7 @@ The broader design has eight business services.
 | Patient Management | Implemented minimum | Registry, internal UUID and external identifiers, demographics. The full design includes the approved lifecycle and discontinuation reasons, emergency contacts, structured general medical history, status history, and patient merging. |
 | Dialysis Treatment | Implemented minimum | Planned and performed session records, patient validation by REST. The full design includes clinical observations and structured actual-session exceptions. |
 | Orders and Medication | Planned | Dialysis orders, prescriptions, and medication workflow |
-| Scheduling and Resources | Planned | Recurring schedules and room capacity expressed as available machine count. Actual changes belong to performed sessions. |
+| Scheduling and Resources | Implemented opt-in first checkpoint | Room capacity, recurring schedule versions, dated appointments, explicit exceptions, and protected occurrence lookup. |
 | Laboratory and Diagnostics | Planned | Labs, analyses, culture, and serology |
 | Reporting and Analytics | Planned | Historical patient reports. Role-specific dashboards are deferred. |
 | Clinical Audit | Planned | Append-only clinical trace and the approved audit access model |
