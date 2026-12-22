@@ -80,6 +80,18 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/api/patients", "/api/patients/*", "/internal/patients/*")
                         .hasAuthority("patient.read")
                         .requestMatchers(HttpMethod.POST, "/api/patients").hasAuthority("patient.create")
+                        .requestMatchers(HttpMethod.GET, "/api/patients/*/status", "/api/patients/*/status-history")
+                        .hasAuthority("patient.lifecycle.read")
+                        .requestMatchers(HttpMethod.PATCH, "/api/patients/*/status").hasAuthority("patient.lifecycle.write")
+                        .requestMatchers(HttpMethod.GET, "/api/patients/*/medical-conditions", "/api/patients/*/allergies",
+                                "/api/patients/*/allergy-status", "/api/patients/*/surgery-history",
+                                "/api/patients/*/emergency-contact").hasAuthority("patient.clinical.read")
+                        .requestMatchers(HttpMethod.POST, "/api/patients/*/medical-conditions", "/api/patients/*/allergies",
+                                "/api/patients/*/surgery-history", "/api/patients/*/emergency-contact")
+                        .hasAuthority("patient.clinical.write")
+                        .requestMatchers(HttpMethod.PATCH, "/api/patients/*/allergy-status", "/api/patients/*/medical-conditions/*")
+                        .hasAuthority("patient.clinical.write")
+                        .requestMatchers(HttpMethod.PUT, "/api/patients/*/emergency-contact").hasAuthority("patient.clinical.write")
                         .requestMatchers(HttpMethod.GET, "/api/dialysis-sessions", "/api/dialysis-sessions/*")
                         .hasAuthority("treatment.read")
                         .requestMatchers(HttpMethod.POST, "/api/dialysis-sessions").hasAuthority("treatment.write")

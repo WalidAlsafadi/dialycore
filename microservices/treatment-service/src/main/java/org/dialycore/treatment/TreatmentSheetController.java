@@ -54,7 +54,7 @@ class TreatmentSheetController {
         if ((ordersRequired || occurrenceId != null) && key == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
         }
-        verifyPatient(body.patientId(), bearer, ordersRequired || occurrenceId != null);
+        verifyPatient(body.patientId(), bearer);
         var existing = sheets.replay(body, actor, key);
         TreatmentSheet sheet;
         if (existing.isPresent()) {
@@ -102,7 +102,7 @@ class TreatmentSheetController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A prescription version is linked only when starting");
         }
         TreatmentSheet.PrescribedSettings verified = null;
-        if (verifyPrescription || attaching) verifyPatient(current.patientId(), bearer, true);
+        if (starting || attaching) verifyPatient(current.patientId(), bearer);
         if (verifyPrescription) {
             if (body.prescriptionVersionId() == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "An issued prescription version is required");
@@ -124,10 +124,7 @@ class TreatmentSheetController {
         return requestId == null ? UUID.randomUUID() : requestId;
     }
 
-    private void verifyPatient(UUID patientId, String bearer, boolean requireActive) {
-        var patient = patients.verify(patientId, bearer);
-        if (requireActive && !"ACTIVE".equals(patient.status())) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient ACTIVE status could not be confirmed");
-        }
+    private void verifyPatient(UUID patientId, String bearer) {
+        PatientClient.requireActive(patients.verify(patientId, bearer));
     }
 }

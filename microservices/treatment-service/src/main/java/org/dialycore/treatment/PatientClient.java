@@ -57,6 +57,12 @@ class PatientClient {
         return reference;
     }
 
+    static void requireActive(Reference patient) {
+        if (!"ACTIVE".equals(patient.status())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient ACTIVE status could not be confirmed");
+        }
+    }
+
     record Reference(UUID patientId, String hospitalPatientNumber, String status) {
         Reference(UUID patientId, String hospitalPatientNumber) {
             this(patientId, hospitalPatientNumber, null);

@@ -148,6 +148,14 @@ The overlay also expects a Treatment server certificate with SAN `treatment-serv
 
 The linked start queues a dedicated delivery in the Treatment database. Scheduling separately verifies the committed source event and changes only a `SCHEDULED` appointment to `ATTENDED`. Staff with Treatment read access can inspect progress at `GET /api/treatment-sheets/{id}/attendance-delivery`. A conflict retains the current appointment status and exposes its reason. Network or authentication failures are retried up to eight attempts. The delivery record and existing Audit outboxes have independent state.
 
+### Patient lifecycle and clinical records
+
+The staff overlays expose `GET/PATCH /api/patients/{id}/status` and `GET /api/patients/{id}/status-history`. The proposed lifecycle permission codes are `patient.lifecycle.read` and `patient.lifecycle.write`. Status changes require a reason. For `DIALYSIS_DISCONTINUED`, submit one of `KIDNEY_TRANSPLANTATION`, `RECOVERY`, `ANOTHER_MODALITY` or `OTHER` as `discontinuationReason`. An unclassified legacy record can be classified through an authorized change. Reactivation and reversal of a deceased status require their separate approved workflows.
+
+The clinical endpoints under `/api/patients/{id}` are `/medical-conditions`, `/allergies`, `/surgery-history`, and `/emergency-contact`. Each has read and create operations. Creates require a UUID `Idempotency-Key` so an identical retry reuses the saved record. The condition status can be updated at `PATCH /medical-conditions/{conditionId}`, and the existing contact can be replaced in place using `PUT /emergency-contact`. `GET/PATCH /allergy-status` distinguishes an explicit `NO_KNOWN_ALLERGIES` declaration from `UNKNOWN`. Positive allergy entries establish `KNOWN_ALLERGIES`. The proposed permissions `patient.clinical.read` and `patient.clinical.write` are independent of demographic access.
+
+The deployment owner assigns lifecycle and clinical grants. The Linux demo gives the existing synthetic nurse explicit grants inside the disposable Identity database. Patient records and audit outbox events are persisted together in the Patient database. Lifecycle changes preserve historical access and existing appointments.
+
 ### Academic fallback topology
 
 ```mermaid

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,7 +33,8 @@ class TreatmentControllerTest {
 
     @BeforeEach
     void configureMvc() {
-        mvc = MockMvcBuilders.standaloneSetup(new TreatmentController(repository, patients)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new TreatmentController(repository, patients))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 
     @Test

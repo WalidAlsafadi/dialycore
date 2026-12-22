@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -38,7 +39,8 @@ class PatientControllerTest {
 
     @BeforeEach
     void configureMvc() {
-        mvc = MockMvcBuilders.standaloneSetup(new PatientController(repository, 25)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new PatientController(repository, 25))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 
     @Test
@@ -47,7 +49,7 @@ class PatientControllerTest {
         Patient patient = new Patient(id, "Demo", null, "Testpatient",
                 LocalDate.parse("1980-04-07"), Patient.Gender.UNKNOWN,
                 "DEMO-HOSP-000001", "DEMO-GOV-00000001", null, now, now);
-        when(repository.insert(any())).thenReturn(patient);
+        when(repository.insert(any(), org.mockito.ArgumentMatchers.isNull())).thenReturn(patient);
         when(repository.find(id)).thenReturn(Optional.of(patient));
         when(repository.search("Testpatient", 25, 0)).thenReturn(List.of(patient));
         when(repository.findReference(id)).thenReturn(Optional.of(
@@ -83,7 +85,7 @@ class PatientControllerTest {
 
     @Test
     void reportsDuplicateIdentifierAndUnknownPatient() throws Exception {
-        when(repository.insert(any())).thenThrow(new DuplicateKeyException("test duplicate"));
+        when(repository.insert(any(), org.mockito.ArgumentMatchers.isNull())).thenThrow(new DuplicateKeyException("test duplicate"));
         when(repository.find(id)).thenReturn(Optional.empty());
 
         mvc.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON).content(INPUT))

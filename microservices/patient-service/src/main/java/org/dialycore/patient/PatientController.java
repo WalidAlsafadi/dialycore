@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,9 +33,9 @@ class PatientController {
     }
 
     @PostMapping("/api/patients")
-    ResponseEntity<Patient> create(@Valid @RequestBody Patient.Create input) {
+    ResponseEntity<Patient> create(@Valid @RequestBody Patient.Create input, @AuthenticationPrincipal Jwt principal) {
         try {
-            Patient patient = patients.insert(input);
+            Patient patient = patients.insert(input, principal == null ? null : PatientAudit.actorId(principal));
             return ResponseEntity.created(URI.create("/api/patients/" + patient.patientId())).body(patient);
         } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A patient already has one of these identifiers");

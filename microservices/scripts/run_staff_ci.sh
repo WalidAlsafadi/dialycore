@@ -52,3 +52,4 @@ bash microservices/scripts/prepare_workload_ci.sh "$WORKLOAD_PKI_DIR"
 compose+=( -f microservices/compose.scheduling.yml -f microservices/compose.workload.yml )
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/scheduling_demo.py
+python3 -B microservices/scripts/patient_completion_demo.py
