@@ -37,7 +37,8 @@ class TreatmentSheets {
                 row.getString("signer_name"),
                 row.getObject("signed_at", OffsetDateTime.class),
                 row.getObject("prescription_version_id", UUID.class),
-                snapshot(row.getString("prescription_snapshot")));
+                snapshot(row.getString("prescription_snapshot")),
+                row.getObject("schedule_occurrence_id", UUID.class));
     }
 
     @Transactional

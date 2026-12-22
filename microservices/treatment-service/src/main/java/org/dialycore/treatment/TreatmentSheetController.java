@@ -50,6 +50,7 @@ class TreatmentSheetController {
         if (ordersRequired && key == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
         }
+        requireOccurrenceVerification(body.scheduleOccurrenceId());
         verifyPatient(body.patientId(), bearer);
         TreatmentSheet sheet = sheets.create(body, actor, correlation(requestId), key);
         return ResponseEntity.created(URI.create("/api/treatment-sheets/" + sheet.sessionId())).body(sheet);
@@ -76,13 +77,16 @@ class TreatmentSheetController {
         if (current.revision() != body.revision() || current.signedAt() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The treatment sheet changed or is locked");
         }
-        boolean starting = ordersRequired && current.state() == TreatmentSheet.State.DRAFT
+        requireOccurrenceVerification(body.scheduleOccurrenceId());
+        boolean starting = current.state() == TreatmentSheet.State.DRAFT
                 && body.state() == TreatmentSheet.State.IN_PROGRESS;
-        if (!starting && body.prescriptionVersionId() != null) {
+        if (starting) requireOccurrenceVerification(current.scheduleOccurrenceId());
+        boolean verifyPrescription = ordersRequired && starting;
+        if (!verifyPrescription && body.prescriptionVersionId() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A prescription version is linked only when starting");
         }
         TreatmentSheet.PrescribedSettings verified = null;
-        if (starting) {
+        if (verifyPrescription) {
             if (body.prescriptionVersionId() == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "An issued prescription version is required");
             }
@@ -101,6 +105,13 @@ class TreatmentSheetController {
 
     private static UUID correlation(UUID requestId) {
         return requestId == null ? UUID.randomUUID() : requestId;
+    }
+
+    private static void requireOccurrenceVerification(UUID occurrenceId) {
+        if (occurrenceId != null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Authenticated Scheduling occurrence verification is unavailable");
+        }
     }
 
     private void verifyPatient(UUID patientId, String bearer) {

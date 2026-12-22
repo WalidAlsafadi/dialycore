@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 
 from orders_demo import new_patient
-from staff_demo import GATEWAY, ROOT, call, check, login
+from staff_demo import GATEWAY, ROOT, SHEETS, call, check, login
 
 
 ROOMS = GATEWAY + "/api/schedule-rooms"
@@ -209,6 +209,53 @@ def verify_storage(room, monday_id, wednesday_id, exception, patient):
     check(treatment == "0|t", "Appointments created treatment rows or crossed the database boundary")
 
 
+def verify_treatment_reference_guard(nurse, patient, occurrence):
+    appointment_url = OCCURRENCES + f"/{occurrence}"
+    before = call(appointment_url, token=nurse)
+    body = {"patientId": str(patient)}
+    write(SHEETS, {**body, "scheduleOccurrenceId": str(occurrence)}, nurse, 503)
+    draft = write(SHEETS, body, nurse)
+    draft_id = UUID(draft["sessionId"])
+    check("scheduleOccurrenceId" not in draft and draft["state"] == "DRAFT",
+          "Unlinked draft no longer preserves the staff API contract")
+    write(SHEETS + f"/{draft_id}", {"state": "DRAFT", "revision": 0, "measurements": {},
+          "scheduleOccurrenceId": str(occurrence)}, nurse, 503, method="PUT")
+    check(call(SHEETS + f"/{draft_id}", token=nurse) == draft and call(appointment_url, token=nurse) == before,
+          "A rejected linkage altered the appointment or its treatment draft")
+
+    # Exercise only the database constraint in a rolled-back synthetic transaction.
+    sql("treatment-db", "dialycore_treatment", f"""
+        BEGIN;
+        UPDATE dialysis_sessions SET schedule_occurrence_id = '{occurrence}' WHERE session_id = '{draft_id}';
+        DO $$
+        DECLARE violated_constraint text;
+        BEGIN
+            INSERT INTO dialysis_sessions
+                (session_id, patient_id, kind, clinical_state, clinical_values, schedule_occurrence_id)
+            VALUES ('{uuid4()}', '{patient}', 'PERFORMED', 'DRAFT', '{{}}', '{occurrence}');
+            RAISE EXCEPTION 'Duplicate occurrence link was accepted';
+        EXCEPTION WHEN unique_violation THEN
+            GET STACKED DIAGNOSTICS violated_constraint = CONSTRAINT_NAME;
+            IF violated_constraint <> 'dialysis_sessions_schedule_occurrence_unique' THEN
+                RAISE;
+            END IF;
+        END;
+        $$;
+        ROLLBACK;
+        """)
+    stored = sql("treatment-db", "dialycore_treatment", f"""
+        SELECT count(*), count(schedule_occurrence_id),
+            NOT EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a
+                ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+                WHERE c.conrelid = 'dialysis_sessions'::regclass AND c.contype = 'f'
+                    AND a.attname = 'schedule_occurrence_id')
+        FROM dialysis_sessions WHERE patient_id = '{patient}'
+        """)
+    check(stored == "1|0|t", "Treatment persisted an unverified occurrence or created a cross-service foreign key")
+    print("Treatment occurrence groundwork passed. Rejected unverified links, preserved unlinked drafts and appointments, "
+          "and verified PostgreSQL uniqueness without a foreign key.")
+
+
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("The Scheduling fixture requires disposable GitHub Actions databases.")
@@ -232,6 +279,7 @@ def main():
     concurrent_last_slot(nurse, (patient, other), room, today + timedelta(days=15))
     verify_internal(nurse, physician, wednesday_id, patient)
     verify_storage(room, monday_id, wednesday_id, link, patient)
+    verify_treatment_reference_guard(nurse, patient, UUID(link["replacementOccurrenceId"]))
     print("Scheduling demo passed. Verified eligibility, grants, protected lookup, independent PostgreSQL, "
           "concurrent capacity, conflicts without cancellation, Monday/Wednesday history, explicit replacement, "
           "recurrence rollback and versioning, and transactional audit.")

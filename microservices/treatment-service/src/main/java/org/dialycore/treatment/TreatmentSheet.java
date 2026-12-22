@@ -1,5 +1,6 @@
 package org.dialycore.treatment;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,7 +26,8 @@ record TreatmentSheet(
         String signerName,
         OffsetDateTime signedAt,
         UUID prescriptionVersionId,
-        PrescribedSettings prescriptionSnapshot
+        PrescribedSettings prescriptionSnapshot,
+        @JsonInclude(JsonInclude.Include.NON_NULL) UUID scheduleOccurrenceId
 ) {
     enum State {
         DRAFT, IN_PROGRESS, COMPLETED, TERMINATED_EARLY;
@@ -43,7 +45,7 @@ record TreatmentSheet(
         }
     }
 
-    record Create(@NotNull UUID patientId, OffsetDateTime plannedStartAt) {}
+    record Create(@NotNull UUID patientId, OffsetDateTime plannedStartAt, UUID scheduleOccurrenceId) {}
     record Sign(@NotNull @Min(0) @Max(2147483646) Integer revision) {}
 
     record Update(
@@ -53,11 +55,12 @@ record TreatmentSheet(
             OffsetDateTime endedAt,
             @Size(max = 500) String terminationReason,
             @NotNull @Valid Measurements measurements,
-            UUID prescriptionVersionId
+            UUID prescriptionVersionId,
+            UUID scheduleOccurrenceId
     ) {
         Update(Integer revision, State state, OffsetDateTime startedAt, OffsetDateTime endedAt,
                String terminationReason, Measurements measurements) {
-            this(revision, state, startedAt, endedAt, terminationReason, measurements, null);
+            this(revision, state, startedAt, endedAt, terminationReason, measurements, null, null);
         }
         boolean validTiming() {
             if (state == State.TERMINATED_EARLY && (terminationReason == null || terminationReason.isBlank())) {
