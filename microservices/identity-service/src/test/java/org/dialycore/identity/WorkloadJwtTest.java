@@ -65,6 +65,18 @@ class WorkloadJwtTest {
     }
 
     @Test
+    void auditScopeRequiresOnlyTheAuditAudienceAndCannotAccessScheduling() {
+        var audit = decoder((RSAPublicKey) key.getPublic(), CLOCK, AUDIT_SCOPE);
+        var signed = token(claims -> claims.audience(List.of(AUDIT_AUDIENCE)).claim("scope", AUDIT_SCOPE));
+        assertThat(audit.decode(signed).getAudience()).containsExactly(AUDIT_AUDIENCE);
+        assertThatThrownBy(() -> audit.decode(token(claims -> claims.claim("scope", AUDIT_SCOPE))))
+                .isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> audit.decode(token(claims -> {}))).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder((RSAPublicKey) key.getPublic(), CLOCK, SCOPE, ATTENDANCE_SCOPE).decode(signed))
+                .isInstanceOf(JwtException.class);
+    }
+
+    @Test
     void rejectsStaffAndAnotherWorkloadEvenWhenIssuerSignatureIsValid() {
         rejects(claims -> claims.subject("orders-service"));
         rejects(claims -> claims.claim("token_type", "staff"));

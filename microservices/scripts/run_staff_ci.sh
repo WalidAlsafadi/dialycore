@@ -55,3 +55,10 @@ python3 -B microservices/scripts/scheduling_demo.py
 python3 -B microservices/scripts/patient_completion_demo.py
 python3 -B microservices/scripts/vascular_access_demo.py
 python3 -B microservices/scripts/session_events_check.py
+
+export AUDIT_DB_PASSWORD="$(openssl rand -hex 24)"
+export AUDIT_POLL_MS=200
+python3 -B microservices/scripts/audit_check.py --enroll
+compose+=( -f microservices/compose.audit.yml )
+"${compose[@]}" up --build --wait --wait-timeout 240
+python3 -B microservices/scripts/audit_check.py

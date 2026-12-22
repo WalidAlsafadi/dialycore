@@ -1,0 +1,88 @@
+# Layer over the staff, Orders, Scheduling and workload overlays.
+services:
+  audit-db:
+    image: postgres:16-alpine
+    networks: [audit-data]
+    environment:
+      POSTGRES_DB: dialycore_audit
+      POSTGRES_USER: dialycore_audit
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:?Set an Audit database password}
+    volumes:
+      - audit-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  audit-service:
+    build:
+      context: .
+      args:
+        MODULE: audit-service
+    init: true
+    networks: [backplane, audit-data]
+    environment:
+      APP_BIND_ADDRESS: 0.0.0.0
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVICE_HOSTNAME: audit-service
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx256m
+      AUDIT_DB_URL: jdbc:postgresql://audit-db:5432/dialycore_audit
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Set an Audit database password}
+      DIALYCORE_STAFF_PUBLIC_KEY: file:/run/identity/public.pem
+      DIALYCORE_WORKLOAD_TLS_PORT: 8446
+      DIALYCORE_WORKLOAD_TLS_CERTIFICATE: /run/secrets/audit-server-crt
+      DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/audit-server-key
+      DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
+      SPRING_SSL_BUNDLE_PEM_AUDITIDENTITY_TRUSTSTORE_CERTIFICATE: file:/run/secrets/workload-ca
+      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8446"}}}}'
+    volumes:
+      - type: bind
+        source: ${STAFF_PUBLIC_KEY_FILE:?Set STAFF_PUBLIC_KEY_FILE to the public PEM path}
+        target: /run/identity/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [audit-server-crt, audit-server-key, workload-ca, workload-trust]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      audit-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8086/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  treatment-service:
+    environment:
+      DIALYCORE_AUDIT_DELIVERY_ENABLED: "true"
+      DIALYCORE_AUDIT_POLL_MS: ${AUDIT_POLL_MS:-1000}
+      SPRING_TASK_SCHEDULING_POOL_SIZE: 2
+      SPRING_SSL_BUNDLE_PEM_TREATMENTAUDIT_KEYSTORE_CERTIFICATE: file:/run/secrets/treatment-audit-crt
+      SPRING_SSL_BUNDLE_PEM_TREATMENTAUDIT_KEYSTORE_PRIVATEKEY: file:/run/secrets/treatment-audit-key
+      SPRING_SSL_BUNDLE_PEM_TREATMENTAUDIT_TRUSTSTORE_CERTIFICATE: file:/run/secrets/workload-ca
+    secrets: [treatment-audit-crt, treatment-audit-key]
+
+networks:
+  audit-data:
+    internal: true
+
+volumes:
+  audit-db-data:
+
+secrets:
+  audit-server-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/audit-service.crt
+  audit-server-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/audit-service.key
+  treatment-audit-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-audit.crt
+  treatment-audit-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-audit.key

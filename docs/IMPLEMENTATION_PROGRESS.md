@@ -1,5 +1,26 @@
 # DialyCore implementation progress
 
+## Central Audit ingestion from Treatment
+
+**Implemented.** The opt-in `compose.audit.yml` adds an independent Audit Spring Boot service and PostgreSQL database. It registers with Eureka and loads its configuration from Config Server. Audit Flyway V1 creates the append-only `audit_event` store. The private `POST /internal/audit/events` returns `201` for a new event, `200` with the same event UUID for an identical retry, and `409` for a conflicting reuse of the UUID. Neither the private ingestion endpoint nor its token issuer has a Gateway route.
+
+**Workload and payload.** Identity enrolls a separate Treatment client certificate with purpose `AUDIT`. Its short-lived certificate-bound token uses the `audit.events.ingest` scope and `dialycore-audit-internal` audience. The Audit receiver validates the signing key, peer certificate, claimed source and current credential in Identity. Existing Scheduling credentials retain their prior scopes. Treatment sends its known clinical actions, staff and patient UUIDs, entity identifiers, correlation UUID and timestamp. Central derives action category and resource type and stores only the optional session UUID and revision as metadata. Staff labels remain on the original Treatment rows. Free-text reason, clinical content and arbitrary metadata are outside the Treatment ingestion format.
+
+**Delivery and recovery.** Treatment Flyway V9 adds delivery state to existing clinical audit rows without changing their IDs or attribution. Workers lease rows with PostgreSQL `SKIP LOCKED` and a per-claim UUID. A superseded lease cannot publish an event. A matching central acknowledgment precedes publication. Network failures retry with exponentially increasing delays capped at 60 seconds and eight attempts. Permanent invalid events and exhausted retries remain unpublished with `failed_at` and a redacted `last_error`. The Scheduling attendance worker and its delivery table remain separate. Audit downtime does not roll back committed clinical operations.
+
+**Operator recovery.** Inspect unpublished failures in the owned Treatment database by `event_id`, `failed_at`, `attempts` and `last_error`. After resolving the underlying issue, requeue a reviewed event by its existing UUID. Keep the conflicting central row intact while investigating a duplicate conflict.
+
+```sql
+UPDATE treatment_audit_outbox
+SET failed_at = NULL, attempts = 0, next_attempt_at = CURRENT_TIMESTAMP,
+    last_error = NULL, lease_id = NULL, lease_until = NULL
+WHERE event_id = :'event_id'::uuid AND failed_at IS NOT NULL AND published_at IS NULL;
+```
+
+**Verification so far.** The Windows Maven reactor passed 59 tests with zero failures, errors or skips. A native PostgreSQL upgrade preserved the IDs and original content of 46 Treatment outbox records. A probe using separate Treatment and Audit databases verified concurrent claims, identical and conflicting retries, claim fencing after an expired lease, acknowledged publication and visible retry exhaustion. All nine legacy FastAPI tests passed against disposable SQLite in 43.82 seconds with one Starlette deprecation warning. Frontend typecheck and both Vite builds passed. Python and Bash syntax, Git whitespace and public-release scans passed. Compose v2.40.3 validated the combined six-file configuration on Windows. Live Compose verification runs on Linux CI.
+
+**Scope.** This is the first Central Audit ingestion increment. It consumes only the existing Treatment clinical audit outbox. Other source publishers, staff audit search and export, permanent audit grants and anchoring remain deferred. The current operator recovery path is through Treatment database administration.
+
 ## Session Complications and Interventions
 
 **Implemented.** Treatment exposes authenticated POST, collection GET and item GET under `/api/treatment-sheets/{session}/complications` and `/api/treatment-sheets/{session}/interventions`. Lists are paginated. Treatment Flyway V8 adds both history tables and a same-session composite foreign key for an optional intervention link. Identity Flyway V9 defines separate `treatment.session-events.read` and `treatment.session-events.record` permissions. Both are unassigned by default. Actor UUIDs come from the authenticated staff session.

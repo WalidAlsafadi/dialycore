@@ -31,7 +31,7 @@ class WorkloadTokens {
     Token issue(String thumbprint, String scope) {
         requireCurrentCredential(thumbprint, scope);
         var now = clock.instant();
-        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(SUBJECT).audience(List.of(AUDIENCE))
+        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(SUBJECT).audience(List.of(audience(scope)))
                 .id(UUID.randomUUID().toString()).issuedAt(now).expiresAt(now.plus(LIFETIME))
                 .claim("token_type", TOKEN_TYPE).claim("scope", scope).claim("cnf", confirmation(thumbprint)).build();
         var header = JwsHeader.with(SignatureAlgorithm.RS256).build();
@@ -47,8 +47,10 @@ class WorkloadTokens {
         boolean active = db.sql("""
                 SELECT EXISTS (SELECT 1 FROM workload_credential c
                     WHERE c.certificate_thumbprint = :thumbprint AND c.workload_id = :workload AND c.revoked_at IS NULL
-                    AND (:scope = 'scheduling.lookup' OR EXISTS (SELECT 1 FROM workload_credential_scope s
-                        WHERE s.certificate_thumbprint = c.certificate_thumbprint AND s.scope = :scope)))
+                    AND ((c.purpose = 'AUDIT' AND :scope = 'audit.events.ingest')
+                         OR (c.purpose = 'SCHEDULING' AND (:scope = 'scheduling.lookup'
+                             OR EXISTS (SELECT 1 FROM workload_credential_scope s
+                                 WHERE s.certificate_thumbprint = c.certificate_thumbprint AND s.scope = :scope)))))
                 """).param("thumbprint", thumbprint).param("workload", SUBJECT).param("scope", scope)
                 .query(Boolean.class).single();
         if (!active) throw unauthorized();

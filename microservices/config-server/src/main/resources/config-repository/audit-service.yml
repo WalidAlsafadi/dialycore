@@ -1,0 +1,7 @@
+server:
+  port: 8086
+spring:
+  datasource:
+    url: ${AUDIT_DB_URL:jdbc:postgresql://127.0.0.1:5546/dialycore_audit}
+    username: ${AUDIT_DB_USER:dialycore_audit}
+    password: ${AUDIT_DB_PASSWORD}

@@ -27,10 +27,13 @@ public final class TreatmentWorkload {
     public static final String TOKEN_TYPE = "workload";
     public static final String SCOPE = "scheduling.lookup";
     public static final String ATTENDANCE_SCOPE = "scheduling.attendance.confirm";
+    public static final String AUDIT_SCOPE = "audit.events.ingest";
+    public static final String AUDIT_AUDIENCE = "dialycore-audit-internal";
     public static final Duration LIFETIME = Duration.ofSeconds(60);
     public static final String TOKEN_PATH = "/internal/workload-token";
     public static final String CURRENT_PATH = TOKEN_PATH + "/current";
     public static final String ATTENDANCE_TOKEN_PATH = TOKEN_PATH + "/attendance";
+    public static final String AUDIT_TOKEN_PATH = TOKEN_PATH + "/audit";
     private static final String CERTIFICATES = "jakarta.servlet.request.X509Certificate";
 
     private TreatmentWorkload() {}
@@ -83,9 +86,10 @@ public final class TreatmentWorkload {
         var issuedAt = jwt.getIssuedAt();
         var expiry = jwt.getExpiresAt();
         var notBefore = jwt.getNotBefore();
-        if (!SUBJECT.equals(jwt.getSubject()) || !List.of(AUDIENCE).equals(jwt.getAudience())
+        if (!SUBJECT.equals(jwt.getSubject())
                 || !TOKEN_TYPE.equals(jwt.getClaims().get("token_type"))
                 || !(jwt.getClaims().get("scope") instanceof String scope) || !acceptedScopes.contains(scope)
+                || !List.of(audience(scope)).equals(jwt.getAudience())
                 || jwt.hasClaim("sid") || jwt.hasClaim("roles") || jwt.hasClaim("permissions")
                 || issuedAt == null || expiry == null || issuedAt.isAfter(now) || !expiry.isAfter(now)
                 || !expiry.isAfter(issuedAt) || expiry.isAfter(issuedAt.plus(LIFETIME))
@@ -93,6 +97,10 @@ public final class TreatmentWorkload {
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
         }
         return OAuth2TokenValidatorResult.success();
+    }
+
+    public static String audience(String scope) {
+        return AUDIT_SCOPE.equals(scope) ? AUDIT_AUDIENCE : AUDIENCE;
     }
 
     public static boolean securePort(HttpServletRequest request, int port) {

@@ -29,6 +29,11 @@ class WorkloadTokenController {
         return issue(request, ATTENDANCE_SCOPE);
     }
 
+    @PostMapping(AUDIT_TOKEN_PATH)
+    ResponseEntity<WorkloadTokens.Token> issueAudit(HttpServletRequest request) {
+        return issue(request, AUDIT_SCOPE);
+    }
+
     private ResponseEntity<WorkloadTokens.Token> issue(HttpServletRequest request, String scope) {
         var certificate = presentedCertificate(request).orElseThrow(WorkloadTokens::unauthorized);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tokens.issue(certificate, scope));
