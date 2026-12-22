@@ -100,6 +100,11 @@ public class StaffApiSecurity {
                         .hasAuthority("treatment.read")
                         .requestMatchers(HttpMethod.POST, "/api/treatment-sheets").hasAuthority("treatment.write")
                         .requestMatchers(HttpMethod.PUT, "/api/treatment-sheets/*").hasAuthority("treatment.write")
+                        .requestMatchers(HttpMethod.GET, "/api/treatment-sheets/*/complications",
+                                "/api/treatment-sheets/*/complications/*", "/api/treatment-sheets/*/interventions",
+                                "/api/treatment-sheets/*/interventions/*").hasAuthority("treatment.session-events.read")
+                        .requestMatchers(HttpMethod.POST, "/api/treatment-sheets/*/complications",
+                                "/api/treatment-sheets/*/interventions").hasAuthority("treatment.session-events.record")
                         .requestMatchers(HttpMethod.GET, "/api/vascular-accesses", "/api/vascular-accesses/*")
                         .hasAuthority("treatment.access.read")
                         .requestMatchers(HttpMethod.POST, "/api/vascular-accesses").hasAuthority("treatment.access.approve")

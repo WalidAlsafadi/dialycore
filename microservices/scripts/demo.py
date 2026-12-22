@@ -138,6 +138,8 @@ def demonstrate(http_only):
     request(treatment_api, method="POST", payload={**performed, "kind": "PLANNED"}, expected=400)
     session, headers = request(treatment_api, method="POST", payload=performed, expected=201)
     session_id = UUID(session["sessionId"])
+    request(f"{GATEWAY}/api/treatment-sheets/{session_id}/complications", expected=404)
+    request(f"{GATEWAY}/api/treatment-sheets/{session_id}/interventions", expected=404)
     check(headers["Location"] == f"/api/dialysis-sessions/{session_id}", "Incorrect session Location header")
     check(headers["X-Verified-Patient-Number"] == hospital_number, "Treatment did not return the verified patient number")
     read_session, _ = request(f"{treatment_api}/{session_id}")

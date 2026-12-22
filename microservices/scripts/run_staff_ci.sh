@@ -54,3 +54,4 @@ compose+=( -f microservices/compose.scheduling.yml -f microservices/compose.work
 python3 -B microservices/scripts/scheduling_demo.py
 python3 -B microservices/scripts/patient_completion_demo.py
 python3 -B microservices/scripts/vascular_access_demo.py
+python3 -B microservices/scripts/session_events_check.py
