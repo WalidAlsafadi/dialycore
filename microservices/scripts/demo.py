@@ -88,15 +88,18 @@ def verify_databases(patient_id, session_id):
     treatment_db = sql("treatment-db", "dialycore_treatment", f"""
         SELECT current_database(),
                EXISTS (SELECT 1 FROM dialysis_sessions
-                       WHERE session_id = '{session_id}' AND patient_id = '{patient_id}'),
+                       WHERE session_id = '{session_id}' AND patient_id = '{patient_id}'
+                         AND vascular_access_id IS NULL AND vascular_access_snapshot IS NULL),
                to_regclass('public.patients') IS NULL,
                NOT EXISTS (SELECT 1 FROM pg_constraint
-                           WHERE conrelid = 'dialysis_sessions'::regclass AND contype = 'f')
+                           WHERE conrelid = 'dialysis_sessions'::regclass AND contype = 'f'
+                             AND (confrelid, conname) IS DISTINCT FROM
+                                 ('vascular_access'::regclass, 'dialysis_session_vascular_access_patient'::name))
     """)
     check(patient_db == "dialycore_patient|t|t", f"Unexpected patient database result: {patient_db}")
     check(treatment_db == "dialycore_treatment|t|t|t", f"Unexpected treatment database result: {treatment_db}")
     print("Patient PostgreSQL owns the patient row and has no session table.")
-    print("Treatment PostgreSQL owns the session row and has no patient table or foreign key.")
+    print("Treatment PostgreSQL owns the session row and any session foreign key targets Treatment-owned vascular access.")
 
 
 def demonstrate(http_only):
@@ -124,6 +127,7 @@ def demonstrate(http_only):
             expected=409)
     request(patient_api, method="POST", payload={**payload, "hospitalPatientNumber": "12345"}, expected=400)
     request(f"{GATEWAY}/internal/patients/{patient_id}", expected=404)
+    request(f"{GATEWAY}/api/vascular-accesses?patientId={patient_id}", expected=404)
     print(f"Gateway created, retrieved, and found patient {patient_id}. Validation and uniqueness checks passed.")
 
     performed = {
