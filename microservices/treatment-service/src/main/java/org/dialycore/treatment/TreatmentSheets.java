@@ -1,5 +1,7 @@
 package org.dialycore.treatment;
 
+import static org.dialycore.treatment.TreatmentAudit.actorId;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowMapper;
@@ -11,7 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.Types;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,12 +25,17 @@ class TreatmentSheets {
     private final JdbcClient db;
     private final JsonMapper json;
     private final AttendanceDeliveries attendance;
+    private final VascularAccesses accesses;
+    private final TreatmentAudit audit;
     private final RowMapper<TreatmentSheet> rowMapper;
 
-    TreatmentSheets(JdbcClient db, JsonMapper json, AttendanceDeliveries attendance) {
+    TreatmentSheets(JdbcClient db, JsonMapper json, AttendanceDeliveries attendance, VascularAccesses accesses,
+                    TreatmentAudit audit) {
         this.db = db;
         this.json = json;
         this.attendance = attendance;
+        this.accesses = accesses;
+        this.audit = audit;
         this.rowMapper = (row, index) -> new TreatmentSheet(
                 row.getObject("session_id", UUID.class),
                 row.getObject("patient_id", UUID.class),
@@ -42,7 +51,9 @@ class TreatmentSheets {
                 row.getObject("signed_at", OffsetDateTime.class),
                 row.getObject("prescription_version_id", UUID.class),
                 snapshot(row.getString("prescription_snapshot")),
-                row.getObject("schedule_occurrence_id", UUID.class));
+                row.getObject("schedule_occurrence_id", UUID.class),
+                row.getObject("vascular_access_id", UUID.class),
+                accessSnapshot(row.getString("vascular_access_snapshot")));
     }
 
     @Transactional
@@ -50,24 +61,30 @@ class TreatmentSheets {
         UUID id = UUID.randomUUID();
         if (key != null && db.sql("""
                 INSERT INTO treatment_sheet_request (actor_id, request_key, patient_id, planned_start_at,
-                    session_id, schedule_occurrence_id)
-                VALUES (:actor, :key, :patient, :planned, :id, :occurrence) ON CONFLICT DO NOTHING
+                    session_id, schedule_occurrence_id, vascular_access_id)
+                VALUES (:actor, :key, :patient, :planned, :id, :occurrence, :access) ON CONFLICT DO NOTHING
                 """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("id", id).param("occurrence", body.scheduleOccurrenceId(), Types.OTHER).update() == 0) {
+                .param("id", id).param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .param("access", body.vascularAccessId(), Types.OTHER).update() == 0) {
             return replay(body, actor, key).orElseThrow(TreatmentSheets::changedOrLocked);
+        }
+        if (body.vascularAccessId() != null) {
+            accesses.verifyForTreatment(body.vascularAccessId(), body.patientId(), LocalDate.now(ZoneOffset.UTC));
         }
         var sheet = db.sql("""
                 INSERT INTO dialysis_sessions
-                    (session_id, patient_id, kind, planned_start_at, clinical_state, clinical_values, schedule_occurrence_id)
-                VALUES (:id, :patient, 'PERFORMED', :planned, 'DRAFT', '{}'::jsonb, :occurrence)
+                    (session_id, patient_id, kind, planned_start_at, clinical_state, clinical_values,
+                     schedule_occurrence_id, vascular_access_id)
+                VALUES (:id, :patient, 'PERFORMED', :planned, 'DRAFT', '{}'::jsonb, :occurrence, :access)
                 ON CONFLICT (schedule_occurrence_id) WHERE schedule_occurrence_id IS NOT NULL DO NOTHING
                 RETURNING *
                 """).param("id", id).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .param("access", body.vascularAccessId(), Types.OTHER)
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::duplicateOccurrence);
-        audit("SHEET_CREATED", sheet, actor, requestId);
+        audit.sheet("SHEET_CREATED", sheet, actor, requestId);
         return sheet;
     }
 
@@ -76,11 +93,13 @@ class TreatmentSheets {
         return db.sql("""
                 SELECT session_id, patient_id = :patient
                     AND planned_start_at IS NOT DISTINCT FROM CAST(:planned AS timestamptz)
-                    AND schedule_occurrence_id IS NOT DISTINCT FROM CAST(:occurrence AS uuid) AS same_request
+                    AND schedule_occurrence_id IS NOT DISTINCT FROM CAST(:occurrence AS uuid)
+                    AND vascular_access_id IS NOT DISTINCT FROM CAST(:access AS uuid) AS same_request
                 FROM treatment_sheet_request WHERE actor_id = :actor AND request_key = :key
                 """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .param("access", body.vascularAccessId(), Types.OTHER)
                 .query((row, index) -> {
                     if (!row.getBoolean("same_request")) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key was already used for different request data");
@@ -115,6 +134,18 @@ class TreatmentSheets {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Treatment state transition is unavailable");
         }
         if (current.revision() != body.revision() || current.signedAt() != null) throw changedOrLocked();
+        boolean starting = current.state() == TreatmentSheet.State.DRAFT && body.state() == TreatmentSheet.State.IN_PROGRESS;
+        UUID access = body.vascularAccessId() == null ? current.vascularAccessId() : body.vascularAccessId();
+        boolean selectingAccess = !java.util.Objects.equals(access, current.vascularAccessId());
+        if (selectingAccess && current.state() != TreatmentSheet.State.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vascular access can only be selected on a draft");
+        }
+        VascularAccess.Snapshot accessSnapshot = null;
+        if (access != null && (starting || selectingAccess)) {
+            var date = starting ? body.startedAt().toLocalDate() : LocalDate.now(ZoneOffset.UTC);
+            var selected = accesses.verifyForTreatment(access, current.patientId(), date);
+            if (starting) accessSnapshot = selected.snapshot();
+        }
         var prescribed = verified == null ? current.prescriptionSnapshot() : verified;
         var values = json.valueToTree(body.measurements());
         if (prescribed != null && prescribed.dryWeightKg() != null) {
@@ -135,6 +166,8 @@ class TreatmentSheets {
                     prescription_version_id = coalesce(:version, prescription_version_id),
                     prescription_snapshot = coalesce(CAST(:snapshot AS jsonb), prescription_snapshot),
                     schedule_occurrence_id = coalesce(schedule_occurrence_id, :occurrence),
+                    vascular_access_id = :access,
+                    vascular_access_snapshot = coalesce(CAST(:accessSnapshot AS jsonb), vascular_access_snapshot),
                     revision = revision + 1
                 WHERE session_id = :id AND revision = :revision AND signed_at IS NULL
                 RETURNING *
@@ -145,14 +178,15 @@ class TreatmentSheets {
                 .param("version", verified == null ? null : body.prescriptionVersionId(), Types.OTHER)
                 .param("snapshot", verified == null ? null : json.writeValueAsString(verified), Types.VARCHAR)
                 .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .param("access", access, Types.OTHER)
+                .param("accessSnapshot", accessSnapshot == null ? null : json.writeValueAsString(accessSnapshot), Types.VARCHAR)
                 .param("measurements", json.writeValueAsString(values))
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::changedOrLocked);
         } catch (DuplicateKeyException exception) {
             throw duplicateOccurrence();
         }
-        audit("SHEET_UPDATED", updated, actor, requestId);
-        if (current.state() == TreatmentSheet.State.DRAFT && updated.state() == TreatmentSheet.State.IN_PROGRESS
-                && updated.scheduleOccurrenceId() != null) {
+        audit.sheet("SHEET_UPDATED", updated, actor, requestId);
+        if (starting && updated.scheduleOccurrenceId() != null) {
             attendance.enqueue(updated, actorId(actor));
         }
         return updated;
@@ -172,7 +206,7 @@ class TreatmentSheets {
                 """).param("actor", actorId(actor)).param("name", actor.getName())
                 .param("id", id).param("revision", body.revision())
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::changedOrLocked);
-        audit("SHEET_SIGNED", signed, actor, requestId);
+        audit.sheet("SHEET_SIGNED", signed, actor, requestId);
         return signed;
     }
 
@@ -180,18 +214,8 @@ class TreatmentSheets {
         return value == null ? null : json.readValue(value, TreatmentSheet.PrescribedSettings.class);
     }
 
-    private void audit(String action, TreatmentSheet sheet, JwtAuthenticationToken actor, UUID requestId) {
-        db.sql("""
-                INSERT INTO treatment_audit_outbox
-                    (event_id, actor_id, actor_label, action, session_id, revision, request_id)
-                VALUES (:event, :actor, :name, :action, :session, :revision, :request)
-                """).param("event", UUID.randomUUID()).param("actor", actorId(actor)).param("name", actor.getName())
-                .param("action", action).param("session", sheet.sessionId()).param("revision", sheet.revision())
-                .param("request", requestId).update();
-    }
-
-    private static UUID actorId(JwtAuthenticationToken actor) {
-        return UUID.fromString(actor.getToken().getSubject());
+    private VascularAccess.Snapshot accessSnapshot(String value) {
+        return value == null ? null : json.readValue(value, VascularAccess.Snapshot.class);
     }
 
     private static ResponseStatusException changedOrLocked() {

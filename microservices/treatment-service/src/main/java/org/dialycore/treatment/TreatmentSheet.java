@@ -27,7 +27,9 @@ record TreatmentSheet(
         OffsetDateTime signedAt,
         UUID prescriptionVersionId,
         PrescribedSettings prescriptionSnapshot,
-        @JsonInclude(JsonInclude.Include.NON_NULL) UUID scheduleOccurrenceId
+        @JsonInclude(JsonInclude.Include.NON_NULL) UUID scheduleOccurrenceId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) UUID vascularAccessId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) VascularAccess.Snapshot vascularAccessSnapshot
 ) {
     enum State {
         DRAFT, IN_PROGRESS, COMPLETED, TERMINATED_EARLY;
@@ -45,7 +47,7 @@ record TreatmentSheet(
         }
     }
 
-    record Create(@NotNull UUID patientId, OffsetDateTime plannedStartAt, UUID scheduleOccurrenceId) {}
+    record Create(@NotNull UUID patientId, OffsetDateTime plannedStartAt, UUID scheduleOccurrenceId, UUID vascularAccessId) {}
     record Sign(@NotNull @Min(0) @Max(2147483646) Integer revision) {}
 
     record Update(
@@ -56,11 +58,12 @@ record TreatmentSheet(
             @Size(max = 500) String terminationReason,
             @NotNull @Valid Measurements measurements,
             UUID prescriptionVersionId,
-            UUID scheduleOccurrenceId
+            UUID scheduleOccurrenceId,
+            UUID vascularAccessId
     ) {
         Update(Integer revision, State state, OffsetDateTime startedAt, OffsetDateTime endedAt,
                String terminationReason, Measurements measurements) {
-            this(revision, state, startedAt, endedAt, terminationReason, measurements, null, null);
+            this(revision, state, startedAt, endedAt, terminationReason, measurements, null, null, null);
         }
         boolean validTiming() {
             if (state == State.TERMINATED_EARLY && (terminationReason == null || terminationReason.isBlank())) {

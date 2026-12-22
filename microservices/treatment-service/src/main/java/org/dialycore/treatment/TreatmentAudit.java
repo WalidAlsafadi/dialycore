@@ -1,0 +1,46 @@
+package org.dialycore.treatment;
+
+import java.sql.Types;
+import java.util.UUID;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+@Component
+class TreatmentAudit {
+    private final JdbcClient db;
+
+    TreatmentAudit(JdbcClient db) {
+        this.db = db;
+    }
+
+    static UUID actorId(JwtAuthenticationToken actor) {
+        return UUID.fromString(actor.getToken().getSubject());
+    }
+
+    void sheet(String action, TreatmentSheet sheet, JwtAuthenticationToken actor, UUID requestId) {
+        append(action, sheet.sessionId(), sheet.revision(), null, null, actor, requestId);
+    }
+
+    void access(String action, UUID patient, UUID access, JwtAuthenticationToken actor, UUID requestId) {
+        append(action, null, null, access, patient, actor, requestId);
+    }
+
+    private void append(String action, UUID session, Integer revision, UUID access, UUID patient,
+                        JwtAuthenticationToken actor, UUID requestId) {
+        try {
+            db.sql("""
+                    INSERT INTO treatment_audit_outbox (event_id, actor_id, actor_label, action,
+                        session_id, revision, request_id, vascular_access_id, vascular_patient_id)
+                    VALUES (:event, :actor, :name, :action, :session, :revision, :request, :access, :patient)
+                    """).param("event", UUID.randomUUID()).param("actor", actorId(actor)).param("name", actor.getName())
+                    .param("action", action).param("session", session, Types.OTHER).param("revision", revision, Types.INTEGER)
+                    .param("request", requestId).param("access", access, Types.OTHER).param("patient", patient, Types.OTHER).update();
+        } catch (DataAccessException failure) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Treatment audit storage is unavailable", failure);
+        }
+    }
+}

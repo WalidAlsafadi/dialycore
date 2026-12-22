@@ -51,9 +51,10 @@ class TreatmentSheetController {
                                          @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
                                          JwtAuthenticationToken actor) {
         UUID occurrenceId = body.scheduleOccurrenceId();
-        if ((ordersRequired || occurrenceId != null) && key == null) {
+        if ((ordersRequired || occurrenceId != null || body.vascularAccessId() != null) && key == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
         }
+        if (body.vascularAccessId() != null) requireVascularUse(actor);
         verifyPatient(body.patientId(), bearer);
         var existing = sheets.replay(body, actor, key);
         TreatmentSheet sheet;
@@ -89,6 +90,11 @@ class TreatmentSheetController {
         }
         boolean starting = current.state() == TreatmentSheet.State.DRAFT
                 && body.state() == TreatmentSheet.State.IN_PROGRESS;
+        boolean selectingAccess = body.vascularAccessId() != null && !body.vascularAccessId().equals(current.vascularAccessId());
+        if (selectingAccess && (current.state() != TreatmentSheet.State.DRAFT || !current.state().canMoveTo(body.state()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vascular access can only be selected on a draft");
+        }
+        if (selectingAccess || (starting && current.vascularAccessId() != null)) requireVascularUse(actor);
         UUID requested = body.scheduleOccurrenceId();
         UUID linked = current.scheduleOccurrenceId();
         boolean attaching = linked == null && requested != null;
@@ -102,7 +108,7 @@ class TreatmentSheetController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A prescription version is linked only when starting");
         }
         TreatmentSheet.PrescribedSettings verified = null;
-        if (starting || attaching) verifyPatient(current.patientId(), bearer);
+        if (starting || attaching || selectingAccess) verifyPatient(current.patientId(), bearer);
         if (verifyPrescription) {
             if (body.prescriptionVersionId() == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "An issued prescription version is required");
@@ -122,6 +128,12 @@ class TreatmentSheetController {
 
     private static UUID correlation(UUID requestId) {
         return requestId == null ? UUID.randomUUID() : requestId;
+    }
+
+    private static void requireVascularUse(JwtAuthenticationToken actor) {
+        if (actor.getAuthorities().stream().noneMatch(grant -> grant.getAuthority().equals("treatment.access.use"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vascular access use permission is required");
+        }
     }
 
     private void verifyPatient(UUID patientId, String bearer) {

@@ -19,7 +19,7 @@ spring:
             - id: treatment-sheets
               uri: lb://treatment-service
               predicates:
-                - Path=/api/treatment-sheets,/api/treatment-sheets/**
+                - Path=/api/treatment-sheets,/api/treatment-sheets/**,/api/vascular-accesses,/api/vascular-accesses/**
             - id: prescriptions
               uri: lb://orders-service
               predicates:

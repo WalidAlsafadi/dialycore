@@ -31,7 +31,7 @@ class OccurrenceLinkTest {
     @Test
     void verifiesPatientAndOccurrenceBeforeCreatingLinkedDraft() {
         activePatient();
-        var input = new TreatmentSheet.Create(patient, START, occurrence);
+        var input = new TreatmentSheet.Create(patient, START, occurrence, null);
         when(sheets.create(eq(input), eq(actor), any(UUID.class), eq(key))).thenReturn(draft(occurrence));
 
         var response = controller.create(input, BEARER, null, key, actor);
@@ -47,7 +47,7 @@ class OccurrenceLinkTest {
     @Test
     void replaysExistingDraftWithoutASecondBookingCheck() {
         activePatient();
-        var input = new TreatmentSheet.Create(patient, START, occurrence);
+        var input = new TreatmentSheet.Create(patient, START, occurrence, null);
         when(sheets.replay(input, actor, key)).thenReturn(Optional.of(draft(occurrence)));
         assertThat(controller.create(input, BEARER, null, key, actor).getBody().scheduleOccurrenceId()).isEqualTo(occurrence);
         verifyNoInteractions(scheduling);
@@ -57,7 +57,7 @@ class OccurrenceLinkTest {
     @Test
     void createsUnlinkedDraftWithoutScheduling() {
         activePatient();
-        var input = new TreatmentSheet.Create(patient, START, null);
+        var input = new TreatmentSheet.Create(patient, START, null, null);
         when(sheets.create(eq(input), eq(actor), any(UUID.class), eq(key))).thenReturn(draft(null));
         assertThat(controller.create(input, BEARER, null, key, actor).getBody().scheduleOccurrenceId()).isNull();
         verifyNoInteractions(scheduling);
@@ -67,7 +67,7 @@ class OccurrenceLinkTest {
     void attachesToAnExistingUnlinkedDraftAndRejectsReplacement() {
         activePatient();
         when(sheets.get(session)).thenReturn(draft(null));
-        var input = new TreatmentSheet.Update(0, TreatmentSheet.State.DRAFT, null, null, null, null, null, occurrence);
+        var input = new TreatmentSheet.Update(0, TreatmentSheet.State.DRAFT, null, null, null, null, null, occurrence, null);
         controller.update(session, input, BEARER, null, actor);
         verify(scheduling).verify(occurrence, patient);
         verify(sheets).update(eq(session), eq(input), eq(actor), any(UUID.class), eq(null));
@@ -82,7 +82,7 @@ class OccurrenceLinkTest {
         activePatient();
         when(sheets.get(session)).thenReturn(draft(occurrence));
         UUID version = UUID.randomUUID();
-        var input = new TreatmentSheet.Update(0, TreatmentSheet.State.IN_PROGRESS, START, null, null, null, version, null);
+        var input = new TreatmentSheet.Update(0, TreatmentSheet.State.IN_PROGRESS, START, null, null, null, version, null, null);
         doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)).when(scheduling).verify(occurrence, patient);
         assertThatExceptionOfType(ResponseStatusException.class)
                 .isThrownBy(() -> controller.update(session, input, BEARER, null, actor))
@@ -100,6 +100,6 @@ class OccurrenceLinkTest {
 
     private TreatmentSheet draft(UUID occurrenceId) {
         return new TreatmentSheet(session, patient, TreatmentSheet.State.DRAFT, START, null, null, null, null,
-                0, null, null, null, null, null, occurrenceId);
+                0, null, null, null, null, null, occurrenceId, null, null);
     }
 }

@@ -53,3 +53,4 @@ compose+=( -f microservices/compose.scheduling.yml -f microservices/compose.work
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/scheduling_demo.py
 python3 -B microservices/scripts/patient_completion_demo.py
+python3 -B microservices/scripts/vascular_access_demo.py

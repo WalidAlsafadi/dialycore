@@ -52,12 +52,12 @@ class PrescriptionStartTest {
 
     private void stubDraft(String status) {
         when(sheets.get(session)).thenReturn(new TreatmentSheet(session, patient, TreatmentSheet.State.DRAFT,
-                null, null, null, null, null, 0, null, null, null, null, null, null));
+                null, null, null, null, null, 0, null, null, null, null, null, null, null, null));
         when(patients.verify(patient, "Bearer test")).thenReturn(new PatientClient.Reference(patient, "DEMO-HOSP-000001", status));
     }
 
     private TreatmentSheet.Update start() {
         return new TreatmentSheet.Update(0, TreatmentSheet.State.IN_PROGRESS,
-                OffsetDateTime.parse("2026-07-08T08:15:00Z"), null, null, null, version, null);
+                OffsetDateTime.parse("2026-07-08T08:15:00Z"), null, null, null, version, null, null);
     }
 }
