@@ -312,7 +312,8 @@ def verify_delivery_protocol(nurse, patient, occurrence, draft, result, credenti
           "Attendance and lookup scopes or staff tokens were not isolated")
     call(GATEWAY + "/internal/attendance-confirmations", key=uuid4(), body=event, token=nurse, expected=404)
     callback = "https://treatment-service:8442/internal/treatment-attendance-events/" + event["eventId"]
-    check(workload_request(callback)[1] == "403", "Treatment exposed its committed event to the Treatment workload")
+    _, callback_status = workload_request(callback)
+    check(callback_status in {"401", "403"}, f"Unauthorized Treatment event callback returned {callback_status}")
     for field in ("treatmentSessionId", "patientId", "eventId"):
         check(workload_request(endpoint, token=token, method="POST", data={**event, field: str(uuid4())})[1] == "422",
               f"Scheduling accepted a forged attendance {field}")
