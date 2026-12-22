@@ -2,12 +2,14 @@ package org.dialycore.scheduling;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.dialycore.security.AttendanceEvent;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Component
 class SchedulingWrites {
@@ -53,6 +55,24 @@ class SchedulingWrites {
 
     private void audit(String action, String entity, UUID id, UUID patient, String actorType, UUID actorId,
                        String actorName, UUID correlation) {
+        var event = auditPayload(action, entity, id, patient, actorType, actorId, actorName, correlation);
+        appendAudit(action, event);
+    }
+
+    void auditAttendance(AttendanceEvent confirmation, String workload, AttendanceEvent.Outcome outcome, String reason) {
+        String action = outcome == AttendanceEvent.Outcome.CONFIRMED ? "OCCURRENCE_ATTENDED" : "ATTENDANCE_CONFLICT";
+        var event = auditPayload(action, "SCHEDULE_OCCURRENCE", confirmation.occurrenceId(), confirmation.patientId(),
+                "SERVICE", null, workload, confirmation.eventId());
+        event.put("outcome", outcome == AttendanceEvent.Outcome.CONFIRMED ? "SUCCESS" : "CONFLICT");
+        if (reason != null) event.put("reason", reason);
+        var metadata = event.putObject("metadata");
+        metadata.put("initiating_nurse_id", confirmation.nurseId().toString());
+        metadata.put("treatment_session_id", confirmation.treatmentSessionId().toString());
+        appendAudit(action, event);
+    }
+
+    private ObjectNode auditPayload(String action, String entity, UUID id, UUID patient, String actorType, UUID actorId,
+                                    String actorName, UUID correlation) {
         var event = json.createObjectNode();
         event.put("source_service", "scheduling-service");
         event.put("event_category", "CLINICAL");
@@ -66,6 +86,10 @@ class SchedulingWrites {
         if (patient != null) event.put("patient_id", patient.toString());
         event.put("correlation_id", correlation.toString());
         event.put("occurred_at", Instant.now().toString());
+        return event;
+    }
+
+    private void appendAudit(String action, ObjectNode event) {
         db.sql("""
                 INSERT INTO outbox_event (event_id, event_type, payload)
                 VALUES (:id, :type, CAST(:payload AS jsonb))

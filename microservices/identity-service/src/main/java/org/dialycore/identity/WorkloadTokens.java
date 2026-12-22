@@ -28,25 +28,29 @@ class WorkloadTokens {
         this.clock = clock;
     }
 
-    Token issue(String thumbprint) {
-        requireCurrentCredential(thumbprint);
+    Token issue(String thumbprint, String scope) {
+        requireCurrentCredential(thumbprint, scope);
         var now = clock.instant();
         var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(SUBJECT).audience(List.of(AUDIENCE))
                 .id(UUID.randomUUID().toString()).issuedAt(now).expiresAt(now.plus(LIFETIME))
-                .claim("token_type", TOKEN_TYPE).claim("scope", SCOPE).claim("cnf", confirmation(thumbprint)).build();
+                .claim("token_type", TOKEN_TYPE).claim("scope", scope).claim("cnf", confirmation(thumbprint)).build();
         var header = JwsHeader.with(SignatureAlgorithm.RS256).build();
         return new Token(encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue(), LIFETIME.toSeconds());
     }
 
     void checkCurrent(Jwt token) {
-        requireCurrentCredential(confirmationThumbprint(token).orElseThrow(WorkloadTokens::unauthorized));
+        requireCurrentCredential(confirmationThumbprint(token).orElseThrow(WorkloadTokens::unauthorized),
+                token.getClaimAsString("scope"));
     }
 
-    private void requireCurrentCredential(String thumbprint) {
+    private void requireCurrentCredential(String thumbprint, String scope) {
         boolean active = db.sql("""
-                SELECT EXISTS (SELECT 1 FROM workload_credential
-                    WHERE certificate_thumbprint = :thumbprint AND workload_id = :workload AND revoked_at IS NULL)
-                """).param("thumbprint", thumbprint).param("workload", SUBJECT).query(Boolean.class).single();
+                SELECT EXISTS (SELECT 1 FROM workload_credential c
+                    WHERE c.certificate_thumbprint = :thumbprint AND c.workload_id = :workload AND c.revoked_at IS NULL
+                    AND (:scope = 'scheduling.lookup' OR EXISTS (SELECT 1 FROM workload_credential_scope s
+                        WHERE s.certificate_thumbprint = c.certificate_thumbprint AND s.scope = :scope)))
+                """).param("thumbprint", thumbprint).param("workload", SUBJECT).param("scope", scope)
+                .query(Boolean.class).single();
         if (!active) throw unauthorized();
     }
 

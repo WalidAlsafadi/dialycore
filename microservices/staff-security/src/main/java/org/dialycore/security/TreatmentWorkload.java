@@ -26,17 +26,23 @@ public final class TreatmentWorkload {
     public static final String AUDIENCE = "dialycore-scheduling-internal";
     public static final String TOKEN_TYPE = "workload";
     public static final String SCOPE = "scheduling.lookup";
+    public static final String ATTENDANCE_SCOPE = "scheduling.attendance.confirm";
     public static final Duration LIFETIME = Duration.ofSeconds(60);
     public static final String TOKEN_PATH = "/internal/workload-token";
     public static final String CURRENT_PATH = TOKEN_PATH + "/current";
+    public static final String ATTENDANCE_TOKEN_PATH = TOKEN_PATH + "/attendance";
     private static final String CERTIFICATES = "jakarta.servlet.request.X509Certificate";
 
     private TreatmentWorkload() {}
 
     public static JwtDecoder decoder(RSAPublicKey signingKey, Clock clock) {
+        return decoder(signingKey, clock, SCOPE);
+    }
+
+    public static JwtDecoder decoder(RSAPublicKey signingKey, Clock clock, String... acceptedScopes) {
         var decoder = NimbusJwtDecoder.withPublicKey(signingKey).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                new JwtIssuerValidator(ISSUER), jwt -> validate(jwt, clock)));
+                new JwtIssuerValidator(ISSUER), jwt -> validate(jwt, clock, List.of(acceptedScopes))));
         return decoder;
     }
 
@@ -48,8 +54,12 @@ public final class TreatmentWorkload {
         if (!(request.getAttribute(CERTIFICATES) instanceof X509Certificate[] certificates) || certificates.length == 0) {
             return Optional.empty();
         }
+        return certificateThumbprint(certificates[0]);
+    }
+
+    public static Optional<String> certificateThumbprint(X509Certificate certificate) {
         try {
-            var digest = MessageDigest.getInstance("SHA-256").digest(certificates[0].getEncoded());
+            var digest = MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded());
             return Optional.of(Base64.getUrlEncoder().withoutPadding().encodeToString(digest));
         } catch (CertificateEncodingException exception) {
             return Optional.empty();
@@ -68,13 +78,14 @@ public final class TreatmentWorkload {
         return Optional.empty();
     }
 
-    private static OAuth2TokenValidatorResult validate(Jwt jwt, Clock clock) {
+    private static OAuth2TokenValidatorResult validate(Jwt jwt, Clock clock, List<String> acceptedScopes) {
         var now = clock.instant();
         var issuedAt = jwt.getIssuedAt();
         var expiry = jwt.getExpiresAt();
         var notBefore = jwt.getNotBefore();
         if (!SUBJECT.equals(jwt.getSubject()) || !List.of(AUDIENCE).equals(jwt.getAudience())
-                || !TOKEN_TYPE.equals(jwt.getClaims().get("token_type")) || !SCOPE.equals(jwt.getClaims().get("scope"))
+                || !TOKEN_TYPE.equals(jwt.getClaims().get("token_type"))
+                || !(jwt.getClaims().get("scope") instanceof String scope) || !acceptedScopes.contains(scope)
                 || jwt.hasClaim("sid") || jwt.hasClaim("roles") || jwt.hasClaim("permissions")
                 || issuedAt == null || expiry == null || issuedAt.isAfter(now) || !expiry.isAfter(now)
                 || !expiry.isAfter(issuedAt) || expiry.isAfter(issuedAt.plus(LIFETIME))

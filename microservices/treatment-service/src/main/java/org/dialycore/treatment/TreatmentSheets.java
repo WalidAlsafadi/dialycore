@@ -20,11 +20,13 @@ import java.util.UUID;
 class TreatmentSheets {
     private final JdbcClient db;
     private final JsonMapper json;
+    private final AttendanceDeliveries attendance;
     private final RowMapper<TreatmentSheet> rowMapper;
 
-    TreatmentSheets(JdbcClient db, JsonMapper json) {
+    TreatmentSheets(JdbcClient db, JsonMapper json, AttendanceDeliveries attendance) {
         this.db = db;
         this.json = json;
+        this.attendance = attendance;
         this.rowMapper = (row, index) -> new TreatmentSheet(
                 row.getObject("session_id", UUID.class),
                 row.getObject("patient_id", UUID.class),
@@ -149,6 +151,10 @@ class TreatmentSheets {
             throw duplicateOccurrence();
         }
         audit("SHEET_UPDATED", updated, actor, requestId);
+        if (current.state() == TreatmentSheet.State.DRAFT && updated.state() == TreatmentSheet.State.IN_PROGRESS
+                && updated.scheduleOccurrenceId() != null) {
+            attendance.enqueue(updated, actorId(actor));
+        }
         return updated;
     }
 

@@ -138,7 +138,15 @@ Enroll the Treatment certificate through the authorized Identity database provis
 
 The workload obtains a certificate-bound 60-second access token from `POST https://identity-service:8443/internal/workload-token`. It presents its client certificate and the token to `GET https://scheduling-service:8445/internal/schedule-occurrences/{id}`. The lookup returns the occurrence UUID, patient UUID, date, period, and status. The workload token can only serve this lookup and its internal status verification. Neither endpoint is exposed through Gateway.
 
-In the workload overlay, provide `scheduleOccurrenceId` when creating or updating a Treatment draft to link a same-patient `SCHEDULED` appointment. Once stored, the reference cannot be replaced through the Treatment API. Starting a linked draft checks the appointment again alongside Patient eligibility and the prescription acknowledged by the initiating nurse. Unlinked drafts remain available. Treatment never changes appointment attendance.
+In the workload overlay, provide `scheduleOccurrenceId` when creating or updating a Treatment draft to link a same-patient `SCHEDULED` appointment. Once stored, the reference cannot be replaced through the Treatment API. Starting a linked draft checks the appointment again alongside Patient eligibility and the prescription acknowledged by the initiating nurse. Unlinked drafts remain available.
+
+#### Attendance confirmation after Treatment start
+
+An authorized Identity operator enrolls the existing Treatment certificate for attendance by inserting its thumbprint and the exact `scheduling.attendance.confirm` scope into `workload_credential_scope`. This grant is separate from lookup. The private attendance issuer returns only the attendance scope, and the previous issuer still returns only the lookup scope. Removing the grant or revoking the credential invalidates attendance access.
+
+The overlay also expects a Treatment server certificate with SAN `treatment-service` in `treatment-attendance.crt` and `treatment-attendance.key`, and a Scheduling client certificate in `scheduling-attendance.crt` and `scheduling-attendance.key`. The shared fixture script provisions these files for Linux CI. Mount only the public Scheduling client certificate into Treatment to pin access to the private committed-event lookup. Signing keys and certificate private keys stay outside the repository.
+
+The linked start queues a dedicated delivery in the Treatment database. Scheduling separately verifies the committed source event and changes only a `SCHEDULED` appointment to `ATTENDED`. Staff with Treatment read access can inspect progress at `GET /api/treatment-sheets/{id}/attendance-delivery`. A conflict retains the current appointment status and exposes its reason. Network or authentication failures are retried up to eight attempts. The delivery record and existing Audit outboxes have independent state.
 
 ### Academic fallback topology
 

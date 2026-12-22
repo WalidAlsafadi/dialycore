@@ -53,6 +53,15 @@ class WorkloadJwtTest {
         rejects(claims -> claims.audience(List.of("dialycore-staff-api")));
         rejects(claims -> claims.audience(List.of(AUDIENCE, "dialycore-staff-api")));
         rejects(claims -> claims.claim("scope", SCOPE + " scheduling.book"));
+        rejects(claims -> claims.claim("scope", ATTENDANCE_SCOPE));
+    }
+
+    @Test
+    void attendanceDecoderAcceptsOnlyItsDistinctScope() {
+        var attendance = decoder((RSAPublicKey) key.getPublic(), CLOCK, ATTENDANCE_SCOPE);
+        var signed = token(claims -> claims.claim("scope", ATTENDANCE_SCOPE));
+        assertThat(attendance.decode(signed).getClaimAsString("scope")).isEqualTo(ATTENDANCE_SCOPE);
+        assertThatThrownBy(() -> attendance.decode(token(claims -> {}))).isInstanceOf(JwtException.class);
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.dialycore.security.TreatmentWorkload;
+import org.dialycore.security.AttendanceEvent;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +41,7 @@ class SchedulingOccurrenceClient {
     void verify(UUID occurrenceId, UUID patientId) {
         if (https == null) throw unavailable();
         var scheduling = address("scheduling-service", LOOKUP + occurrenceId);
-        String token = issueToken();
+        String token = issueToken(TreatmentWorkload.TOKEN_PATH);
         Reference reference;
         try {
             reference = https.get().uri(scheduling).headers(headers -> headers.setBearerAuth(token))
@@ -62,9 +63,25 @@ class SchedulingOccurrenceClient {
         }
     }
 
-    private String issueToken() {
+    AttendanceEvent.Result confirm(AttendanceEvent event) {
+        if (https == null) throw unavailable();
+        var target = address("scheduling-service", AttendanceEvent.CONFIRM_PATH);
+        var token = issueToken(TreatmentWorkload.ATTENDANCE_TOKEN_PATH);
         try {
-            var issued = https.post().uri(address("identity-service", TreatmentWorkload.TOKEN_PATH))
+            var result = https.post().uri(target).headers(headers -> headers.setBearerAuth(token))
+                    .body(event).retrieve().body(AttendanceEvent.Result.class);
+            if (result == null || !event.eventId().equals(result.eventId()) || result.outcome() == null) throw unavailable();
+            return result;
+        } catch (HttpClientErrorException.UnprocessableEntity | HttpClientErrorException.Conflict rejected) {
+            return new AttendanceEvent.Result(event.eventId(), AttendanceEvent.Outcome.CONFLICT, "SOURCE_EVENT_REJECTED");
+        } catch (RestClientException exception) {
+            throw unavailable();
+        }
+    }
+
+    private String issueToken(String path) {
+        try {
+            var issued = https.post().uri(address("identity-service", path))
                     .retrieve().body(Token.class);
             if (issued == null || issued.accessToken() == null || issued.accessToken().isBlank()) throw unavailable();
             return issued.accessToken();

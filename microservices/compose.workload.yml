@@ -16,14 +16,21 @@ services:
       DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/workload-scheduling-key
       DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
       DIALYCORE_WORKLOAD_IDENTITY_TRUST_STORE: file:/run/secrets/workload-trust
-      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8445"}}}}'
-    secrets: [workload-scheduling-crt, workload-scheduling-key, workload-trust]
+      DIALYCORE_SCHEDULING_ATTENDANCE_ENABLED: "true"
+      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8445"}}},"spring":{"ssl":{"bundle":{"pem":{"scheduling-attendance":{"keystore":{"certificate":"file:/run/secrets/scheduling-attendance-crt","private-key":"file:/run/secrets/scheduling-attendance-key"},"truststore":{"certificate":"file:/run/secrets/workload-ca"}}}}}}}'
+    secrets: [workload-scheduling-crt, workload-scheduling-key, workload-trust, workload-ca, scheduling-attendance-crt, scheduling-attendance-key]
 
   treatment-service:
     environment:
       DIALYCORE_SCHEDULING_LOOKUP_ENABLED: "true"
-      SPRING_APPLICATION_JSON: '{"spring":{"ssl":{"bundle":{"pem":{"treatment-workload":{"keystore":{"certificate":"file:/run/secrets/workload-treatment-crt","private-key":"file:/run/secrets/workload-treatment-key"},"truststore":{"certificate":"file:/run/secrets/workload-ca"}}}}}}}'
-    secrets: [workload-treatment-crt, workload-treatment-key, workload-ca]
+      DIALYCORE_SCHEDULING_ATTENDANCE_ENABLED: "true"
+      DIALYCORE_SCHEDULING_ATTENDANCE_CLIENT: file:/run/secrets/scheduling-attendance-crt
+      DIALYCORE_WORKLOAD_TLS_PORT: 8442
+      DIALYCORE_WORKLOAD_TLS_CERTIFICATE: /run/secrets/treatment-attendance-crt
+      DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/treatment-attendance-key
+      DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
+      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8442"}}},"spring":{"ssl":{"bundle":{"pem":{"treatment-workload":{"keystore":{"certificate":"file:/run/secrets/workload-treatment-crt","private-key":"file:/run/secrets/workload-treatment-key"},"truststore":{"certificate":"file:/run/secrets/workload-ca"}}}}}}}'
+    secrets: [workload-treatment-crt, workload-treatment-key, workload-ca, workload-trust, scheduling-attendance-crt, treatment-attendance-crt, treatment-attendance-key]
 
 secrets:
   workload-identity-crt:
@@ -42,3 +49,11 @@ secrets:
     file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/workload-ca.crt
   workload-trust:
     file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/workload-trust.p12
+  scheduling-attendance-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/scheduling-attendance.crt
+  scheduling-attendance-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/scheduling-attendance.key
+  treatment-attendance-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-attendance.crt
+  treatment-attendance-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-attendance.key

@@ -83,11 +83,11 @@ class IdentitySecurity {
     @Order(1)
     SecurityFilterChain workloadFilterChain(HttpSecurity http, RSAPublicKey publicKey, Clock clock,
             @Value("${dialycore.workload.tls.port:0}") int port) throws Exception {
-        return http.securityMatcher(TreatmentWorkload.TOKEN_PATH, TreatmentWorkload.CURRENT_PATH)
+        return http.securityMatcher(TreatmentWorkload.TOKEN_PATH, TreatmentWorkload.CURRENT_PATH, TreatmentWorkload.ATTENDANCE_TOKEN_PATH)
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(access -> access
-                        .requestMatchers(HttpMethod.POST, TreatmentWorkload.TOKEN_PATH)
+                        .requestMatchers(HttpMethod.POST, TreatmentWorkload.TOKEN_PATH, TreatmentWorkload.ATTENDANCE_TOKEN_PATH)
                         .access((auth, context) -> new AuthorizationDecision(
                                 TreatmentWorkload.securePort(context.getRequest(), port)))
                         .requestMatchers(HttpMethod.GET, TreatmentWorkload.CURRENT_PATH)
@@ -95,7 +95,8 @@ class IdentitySecurity {
                                 TreatmentWorkload.securePort(context.getRequest(), port)
                                         && auth.get() instanceof JwtAuthenticationToken))
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(TreatmentWorkload.decoder(publicKey, clock))))
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(TreatmentWorkload.decoder(publicKey, clock,
+                        TreatmentWorkload.SCOPE, TreatmentWorkload.ATTENDANCE_SCOPE))))
                 .build();
     }
 

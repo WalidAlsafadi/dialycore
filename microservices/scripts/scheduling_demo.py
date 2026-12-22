@@ -166,12 +166,13 @@ def concurrent_last_slot(nurse, patients, room, date):
     write(OCCURRENCES, book(room, patients[0], date, "LAST"), nurse, 409)
 
 
-def workload_request(url, token=None, method="GET", certificate=True):
+def workload_request(url, token=None, method="GET", certificate=True, data=None):
     cert = ["--cert", "/run/secrets/workload-treatment-crt", "--key", "/run/secrets/workload-treatment-key"]
     headers = f"Authorization: Bearer {token}\n" if token else ""
+    payload = ["-H", "Content-Type: application/json", "--data-binary", json.dumps(data)] if data is not None else []
     output = compose("exec", "-T", "treatment-service", "curl", "-sS", "--max-time", "10",
                      "--cacert", "/run/secrets/workload-ca", *(cert if certificate else []),
-                     "-X", method, "-H", "@-", "-w", "\nHTTP_STATUS=%{http_code}", url, stdin_text=headers)
+                     "-X", method, "-H", "@-", *payload, "-w", "\nHTTP_STATUS=%{http_code}", url, stdin_text=headers)
     body, marker, status = output.rpartition("HTTP_STATUS=")
     check(marker and status.isdecimal(), "Workload call did not provide an HTTP status")
     return body, status
@@ -268,6 +269,66 @@ def verify_storage(room, monday_id, wednesday_id, exception, patient):
     check(treatment == "0|t", "Appointments created treatment rows or crossed the database boundary")
 
 
+def attendance_status(url, nurse, accept):
+    deadline = monotonic() + 70
+    while True:
+        status = call(url + "/attendance-delivery", token=nurse)
+        if accept(status):
+            return status
+        if monotonic() >= deadline:
+            raise RuntimeError(f"Attendance delivery did not reach expected state: {status['status']}, {status['reason']}")
+        sleep(1)
+
+
+def grant_attendance(thumbprint, enabled):
+    if enabled:
+        sql("identity-db", "dialycore_identity", f"""
+            INSERT INTO workload_credential_scope (certificate_thumbprint, scope)
+            VALUES ('{thumbprint}', 'scheduling.attendance.confirm') ON CONFLICT DO NOTHING
+            """)
+    else:
+        sql("identity-db", "dialycore_identity", f"""
+            DELETE FROM workload_credential_scope WHERE certificate_thumbprint = '{thumbprint}'
+                AND scope = 'scheduling.attendance.confirm'
+            """)
+
+
+def verify_delivery_protocol(nurse, patient, occurrence, draft, result, credential):
+    _, issuer, lookup = credential
+    source = sql("treatment-db", "dialycore_treatment", f"""
+        SELECT json_build_object('eventId', event_id, 'occurrenceId', occurrence_id, 'patientId', patient_id,
+            'treatmentSessionId', treatment_session_id, 'nurseId', nurse_id)
+        FROM treatment_attendance_delivery WHERE event_id = '{UUID(result["eventId"])}'
+        """)
+    event = json.loads(source)
+    check(event["treatmentSessionId"] == draft["sessionId"] and event["patientId"] == str(patient),
+          "Durable source event lost its treatment or patient reference")
+    endpoint = "https://scheduling-service:8445/internal/attendance-confirmations"
+    token = issue_workload_token(issuer + "/attendance")
+    lookup_token = issue_workload_token(issuer)
+    check(workload_request(endpoint, token=lookup_token, method="POST", data=event)[1] == "403" and
+          workload_request(lookup, token=token)[1] == "403" and
+          workload_request(endpoint, token=nurse, method="POST", data=event)[1] == "401",
+          "Attendance and lookup scopes or staff tokens were not isolated")
+    call(GATEWAY + "/internal/attendance-confirmations", key=uuid4(), body=event, token=nurse, expected=404)
+    callback = "https://treatment-service:8442/internal/treatment-attendance-events/" + event["eventId"]
+    check(workload_request(callback)[1] == "403", "Treatment exposed its committed event to the Treatment workload")
+    for field in ("treatmentSessionId", "patientId", "eventId"):
+        check(workload_request(endpoint, token=token, method="POST", data={**event, field: str(uuid4())})[1] == "422",
+              f"Scheduling accepted a forged attendance {field}")
+    body, status = workload_request(endpoint, token=token, method="POST", data=event)
+    check(status == "200" and json.loads(body)["outcome"] == "CONFIRMED", "A repeated delivery was not acknowledged")
+    audit = sql("scheduling-db", "dialycore_scheduling", f"""
+        SELECT count(*) FROM outbox_event WHERE event_type = 'OCCURRENCE_ATTENDED'
+          AND payload->>'entity_id' = '{occurrence}' AND payload->>'actor_type' = 'SERVICE'
+          AND payload->>'actor_name_snapshot' = 'treatment-service'
+          AND payload->'metadata'->>'initiating_nurse_id' = '{UUID(event["nurseId"])}'
+          AND payload->'metadata'->>'treatment_session_id' = '{UUID(draft["sessionId"])}'
+          AND published_at IS NULL
+        """)
+    check(audit == "1", "Duplicate attendance changed the Audit outbox or lost service and nurse attribution")
+
+
 def verify_treatment_linkage(nurse, physician, patient, other, room, today, occurrence, ineligible, credential):
     body = {"patientId": str(patient)}
     linked_body = {**body, "scheduleOccurrenceId": str(occurrence)}
@@ -284,6 +345,7 @@ def verify_treatment_linkage(nurse, physician, patient, other, room, today, occu
     unlinked = write(SHEETS, body, nurse)
     check("scheduleOccurrenceId" not in unlinked, "Unlinked staff payload changed")
     unlinked_url = SHEETS + "/" + unlinked["sessionId"]
+    call(unlinked_url + "/attendance-delivery", token=nurse, expected=404)
     draft_update = {"state": "DRAFT", "revision": 0, "measurements": {}}
     write(unlinked_url, {**draft_update, "scheduleOccurrenceId": str(occurrence)}, nurse, 409, method="PUT")
 
@@ -308,34 +370,62 @@ def verify_treatment_linkage(nurse, physician, patient, other, room, today, occu
     write(draft_url, start, nurse, 422, method="PUT")
     write(order + "/acknowledgments", {}, nurse, 200)
     write(SHEETS + "/" + blocked["sessionId"], start, nurse, 422, method="PUT")
+    thumbprint, issuer, lookup = credential
+    check(workload_request(issuer + "/attendance", method="POST")[1] == "401",
+          "Attendance permission was granted by default")
+    grant_attendance(thumbprint, True)
     started = write(draft_url, start, nurse, 200, method="PUT")
     check(started["scheduleOccurrenceId"] == str(occurrence) and started["state"] == "IN_PROGRESS",
           "Treatment start did not retain the revalidated occurrence")
-    check(call(OCCURRENCES + f"/{occurrence}", token=nurse)["status"] == "SCHEDULED",
-          "Starting Treatment changed appointment attendance")
+    delivered = attendance_status(draft_url, nurse, lambda row: row["status"] == "DELIVERED")
+    check(call(OCCURRENCES + f"/{occurrence}", token=nurse)["status"] == "ATTENDED", "Attendance was not automatic")
+    verify_delivery_protocol(nurse, patient, occurrence, draft, delivered, credential)
     completed = write(draft_url, {"revision": 1, "state": "COMPLETED", "startedAt": start["startedAt"],
                       "endedAt": f"{today}T12:00:00Z", "measurements": {"notes": "Synthetic historical sheet"}},
                       nurse, 200, method="PUT")
     signed = write(draft_url + "/sign", {"revision": completed["revision"]}, nurse, 200)
+    check(call(OCCURRENCES + f"/{occurrence}", token=nurse)["status"] == "ATTENDED", "Completion reversed attendance")
 
     active_start = {**start, "revision": attached["revision"]}
+    grant_attendance(thumbprint, False)
+    write(unlinked_url, active_start, nurse, 200, method="PUT")
+    first_attempt = attendance_status(unlinked_url, nurse, lambda row: row["reason"] == "DELIVERY_UNAVAILABLE")
+    recovered_occurrence = write(OCCURRENCES, book(room, patient, today, "RECOVERY-FIXTURE"), nurse)["occurrenceId"]
+    recovered = write(SHEETS, {**body, "scheduleOccurrenceId": recovered_occurrence}, nurse)
+    recovered_url = SHEETS + "/" + recovered["sessionId"]
+    write(recovered_url, start, nurse, 200, method="PUT")
     compose("stop", "scheduling-service")
     try:
-        write(unlinked_url, active_start, nurse, 503, method="PUT")
-        check(call(unlinked_url, token=nurse) == attached, "An outage changed the draft")
+        attendance_status(unlinked_url, nurse, lambda row: row["attempts"] > first_attempt["attempts"]
+                          and row["reason"] == "DELIVERY_UNAVAILABLE")
+        check(call(unlinked_url, token=nurse)["state"] == "IN_PROGRESS", "An outage reversed the committed Treatment start")
     finally:
         compose("up", "-d", "--wait", "--wait-timeout", "120", "--no-deps", "scheduling-service")
     ready(nurse, allowed=True)
-    thumbprint, issuer, lookup = credential
+    write(OCCURRENCES + f"/{pending}/status", {"status": "CANCELLED", "reason": "Cancelled during delivery outage"},
+          nurse, 200, method="PATCH")
+    grant_attendance(thumbprint, True)
+    conflict = attendance_status(unlinked_url, nurse, lambda row: row["status"] == "CONFLICT")
+    check(conflict["reason"] == "OCCURRENCE_CANCELLED" and
+          call(OCCURRENCES + f"/{pending}", token=nurse)["status"] == "CANCELLED",
+          "Retry overwrote a cancellation or did not expose a conflict")
+    attendance_status(recovered_url, nurse, lambda row: row["status"] == "DELIVERED")
+    write(recovered_url, {"revision": 1, "state": "TERMINATED_EARLY", "startedAt": start["startedAt"],
+          "endedAt": f"{today}T09:00:00Z", "terminationReason": "Synthetic early termination", "measurements": {}},
+          nurse, 200, method="PUT")
+    check(call(OCCURRENCES + f"/{recovered_occurrence}", token=nurse)["status"] == "ATTENDED",
+          "Early termination reversed attendance")
+    revoked_occurrence = write(OCCURRENCES, book(room, patient, today, "REVOCATION-FIXTURE"), nurse)["occurrenceId"]
+    revoked = write(SHEETS, {**body, "scheduleOccurrenceId": revoked_occurrence}, nurse)
+    revoked_url = SHEETS + "/" + revoked["sessionId"]
     issued = issue_workload_token(issuer)
     sql("identity-db", "dialycore_identity",
         f"UPDATE workload_credential SET revoked_at = CURRENT_TIMESTAMP WHERE certificate_thumbprint = '{thumbprint}'")
     check(workload_request(lookup, token=issued)[1] == "401" and workload_request(issuer, method="POST")[1] == "401",
           "Revocation did not block an issued token and new issuance")
-    write(unlinked_url, active_start, nurse, 503, method="PUT")
-    check(call(unlinked_url, token=nurse) == attached and call(draft_url, token=nurse) == signed,
-          "Revocation changed a draft or the signed historical treatment")
-    check(call(OCCURRENCES + f"/{pending}", token=nurse)["status"] == "SCHEDULED", "Failure changed appointment attendance")
+    write(revoked_url, start, nurse, 503, method="PUT")
+    check(call(revoked_url, token=nurse) == revoked and call(draft_url, token=nurse) == signed,
+          "Revocation changed a draft or signed history")
     stored = sql("treatment-db", "dialycore_treatment", f"""
         SELECT count(*), count(schedule_occurrence_id),
             NOT EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a
@@ -344,9 +434,9 @@ def verify_treatment_linkage(nurse, physician, patient, other, room, today, occu
                     AND a.attname = 'schedule_occurrence_id')
         FROM dialysis_sessions WHERE patient_id = '{patient}'
         """)
-    check(stored == "3|3|t", "Failed links persisted or Treatment created a cross-service foreign key")
-    print("Treatment Scheduling integration passed. Verified linkage, duplicate denial, invalid occurrences, "
-          "Patient and Orders checks, linked-start revalidation, outage and revocation, and signed history.")
+    check(stored == "5|5|t", "Failed links persisted or Treatment created a cross-service foreign key")
+    print("Automatic attendance passed. Verified linked-start delivery, independent Audit outbox, scope isolation, "
+          "forged and repeated events, retry recovery, visible cancellation conflict, revocation and historical outcomes.")
 
 
 def main():
