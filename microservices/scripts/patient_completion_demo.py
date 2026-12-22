@@ -73,7 +73,7 @@ def exercise_history(url, patient, actor, nurse, physician):
         CHECK (event_type <> 'PATIENT_STATUS_CHANGED') NOT VALID
         """)
     try:
-        change("TEMPORARILY_INACTIVE", 500)
+        change("TEMPORARILY_INACTIVE", 503)
         check(call(url + "/status", token=nurse)["status"] == "ACTIVE" and
               call(url + "/status-history", token=nurse) == [], "Audit failure left a partial lifecycle write")
     finally:

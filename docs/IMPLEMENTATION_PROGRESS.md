@@ -10,6 +10,12 @@
 
 **Local verification.** The Windows Maven reactor passed 46 tests with zero failures, errors, or skips. All nine legacy FastAPI tests passed on disposable SQLite in 51.94 seconds with one Starlette deprecation warning. Frontend typecheck and both Vite builds passed. A disposable native PostgreSQL 16 V1-to-V3 upgrade preserved a populated legacy patient and kept its eligibility unclassified. It verified ACTIVE and UNKNOWN on a new registration and rejected update, delete, and truncate against status history. Python syntax, shell syntax, whitespace, and the public-release scan passed. The live Patient scenario runs after the previous authenticated workflows on Linux.
 
+**Native transactional verification.** The packaged Patient JDBC classes recorded a synthetic registration actor and an allergy with an explicit idempotency key. An identical retry returned the original record, and the patient summary became KNOWN_ALLERGIES. An induced PostgreSQL constraint failure on the lifecycle audit insert rolled back both the status and its history. This probe used a direct synthetic actor fixture. The Linux scenario checks authorization through Gateway and Patient Service.
+
+**First Linux run.** At `b9db613`, Maven, the academic fallback, authenticated staff REST and Chrome, Orders, Medications, Scheduling, and automatic attendance passed. The Patient demo verified permissions and exercised the clinical entities, then stopped because the deliberately failed audit statement reached the generic error route as HTTP 403. Patient now maps an unavailable audit write to HTTP 503. The existing transaction rolls back, and the demo checks unchanged status and empty history before retrying. [First Linux run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51067746640)
+
+The post-fix Windows Maven reactor passed all 47 tests, including the new audit-storage error regression, with zero failures, errors, or skips. The Linux rerun exercises the changed response and verifies rollback through Gateway.
+
 ## Automatic attendance from linked Treatment starts, 22 December 2026
 
 **Implemented.** A successful linked Treatment `DRAFT → IN_PROGRESS` transition inserts a durable attendance row in the same PostgreSQL transaction as its existing clinical outbox entry. A separate worker delivers the event using a certificate-bound token scoped only to `scheduling.attendance.confirm`. Identity grants that scope independently for enrolled credentials. The previous issuance route still issues lookup-only tokens.
