@@ -129,6 +129,15 @@ def published(event):
     return local(f"SELECT published_at IS NOT NULL FROM treatment_audit_outbox WHERE event_id = '{event}'") == "t"
 
 
+def treatment_route_ready(sheet, token):
+    try:
+        return call(SHEETS + f"/{sheet}", token=token)["sessionId"] == str(sheet)
+    except RuntimeError as failure:
+        if "returned 503, expected 200" not in str(failure):
+            raise
+        return False
+
+
 def verify_recovery(nurse, patient, actor):
     attendance = local("SELECT count(*) FROM treatment_attendance_delivery WHERE status = 'DELIVERED'")
     check(int(attendance) > 0, "The prior attendance scenario did not leave a delivered event")
@@ -158,6 +167,7 @@ def verify_recovery(nurse, patient, actor):
     check(len(command("ps", "-q", "treatment-service").splitlines()) == 2, "Two Treatment workers were not running")
     wait_for(lambda: published(event), "Restarted workers did not recover the expired lease")
     check(central(evidence) == "1|t", "Expired lease produced duplicate central records")
+    wait_for(lambda: treatment_route_ready(sheet, nurse), "Gateway did not discover the restarted Treatment replicas")
     events = [create_audited_sheet(nurse, patient)[1] for _ in range(4)]
     wait_for(lambda: all(published(item) for item in events), "Concurrent workers left unpublished events")
     for item in events:

@@ -19,6 +19,10 @@ WHERE event_id = :'event_id'::uuid AND failed_at IS NOT NULL AND published_at IS
 
 **Verification so far.** The Windows Maven reactor passed 59 tests with zero failures, errors or skips. A native PostgreSQL upgrade preserved the IDs and original content of 46 Treatment outbox records. A probe using separate Treatment and Audit databases verified concurrent claims, identical and conflicting retries, claim fencing after an expired lease, acknowledged publication and visible retry exhaustion. All nine legacy FastAPI tests passed against disposable SQLite in 43.82 seconds with one Starlette deprecation warning. Frontend typecheck and both Vite builds passed. Python and Bash syntax, Git whitespace and public-release scans passed. Compose v2.40.3 validated the combined six-file configuration on Windows. Live Compose verification runs on Linux CI.
 
+The packaged Audit service also loaded settings from a native Config Server and bound its TLS listener with the configured PEM trust bundle. An HTTPS request with server-certificate verification and no workload authentication returned `401`.
+
+**First Linux run.** At `4ce8c92`, Maven, P0 Compose and all prior staff scenarios passed. The Audit scenario reached authenticated ingestion, source and payload denial, identical and conflicting retries, outage recovery and expired-lease recovery after a two-replica Treatment restart. Gateway returned `503` on the next write while its load balancer still had no Treatment instances. The scenario now waits for an authorized sheet read through Gateway after restarting the replicas. [First Linux run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51145303197)
+
 **Scope.** This is the first Central Audit ingestion increment. It consumes only the existing Treatment clinical audit outbox. Other source publishers, staff audit search and export, permanent audit grants and anchoring remain deferred. The current operator recovery path is through Treatment database administration.
 
 ## Session Complications and Interventions
