@@ -1,5 +1,13 @@
 # DialyCore implementation progress
 
+## Treatment → Scheduling verified linkage, 22 December 2026
+
+**Implemented.** In the workload overlay, staff can link an occurrence when creating or editing a draft. A supplied occurrence may also be attached when starting an unlinked draft. Treatment verifies the staff-authorized Patient reference, obtains a fresh certificate-bound token from discovered Identity, and calls the private Scheduling TLS endpoint on the discovered workload port. It accepts only a same-patient `SCHEDULED` occurrence. Starting a linked draft rechecks the stored reference alongside the active Patient and issued prescription acknowledged by the caller. Workload credentials carry no staff identity or patient-specific ABAC.
+
+**Persistence and errors.** A stored occurrence reference is immutable through the sheet API. PostgreSQL continues to enforce uniqueness across actual sheets. V5 records the original optional occurrence in the creation idempotency record so a replay returns the original session without a second booking check. A mismatched, missing, or ineligible occurrence yields `422`. Duplicate links and attempts to replace a link yield `409`. Failed authentication, unavailable Scheduling, and an unusable upstream response yield `503`. A failed check leaves the draft unchanged. Appointment status and recurring schedules remain Scheduling-owned. The cross-service check is a read before the Treatment transaction, so it does not reserve or lock the appointment in Scheduling.
+
+**Local verification.** On Windows, the full Maven reactor passed 39 tests with zero failures, errors, or skips, including five Treatment linkage tests and nine Scheduling client cases. The frontend typecheck and both Vite builds passed. All nine legacy FastAPI tests passed against disposable SQLite in 30.73 seconds with one Starlette deprecation warning. Python and shell syntax, whitespace, and the public-release scan passed. The revised synthetic CA and all three workload leaf certificates passed Windows OpenSSL strict X.509 verification. Live Compose verification runs in Linux CI.
+
 ## Treatment workload identity checkpoint, 22 December 2026
 
 **Implemented.** Identity Flyway V5 creates a separate `treatment-service` workload principal and certificate registration table. The principal has no staff account, device session, or roles. Enrollment stores only the registered client's SHA-256 certificate thumbprint. Identity issues a 60-second RS256 JWT over its private TLS listener after client certificate authentication and enrollment verification. The signed token has a workload type, the exact `dialycore-scheduling-internal` audience, and the single `scheduling.lookup` scope. It is bound to the presenting certificate.

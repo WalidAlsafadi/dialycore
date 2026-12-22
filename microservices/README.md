@@ -136,7 +136,9 @@ Add `compose.workload.yml` after the Scheduling overlay to enable the private TL
 
 Enroll the Treatment certificate through the authorized Identity database provisioning process. Insert its base64url SHA-256 DER certificate thumbprint into `workload_credential.certificate_thumbprint` with `workload_id = 'treatment-service'`. A new certificate can be enrolled before retiring the previous credential. Set `revoked_at` on the old row to revoke it. Identity retains registration history and checks revocation on access as well as issuance.
 
-The workload obtains a certificate-bound 60-second access token from `POST https://identity-service:8443/internal/workload-token`. It presents its client certificate and the token to `GET https://scheduling-service:8445/internal/schedule-occurrences/{id}`. The lookup returns the occurrence UUID, patient UUID, date, period, and status. The workload token can only serve this lookup and its internal status verification. Neither endpoint is exposed through Gateway. The staff Treatment flow still rejects a supplied occurrence link until a later milestone integrates the lookup with staff and Patient checks.
+The workload obtains a certificate-bound 60-second access token from `POST https://identity-service:8443/internal/workload-token`. It presents its client certificate and the token to `GET https://scheduling-service:8445/internal/schedule-occurrences/{id}`. The lookup returns the occurrence UUID, patient UUID, date, period, and status. The workload token can only serve this lookup and its internal status verification. Neither endpoint is exposed through Gateway.
+
+In the workload overlay, provide `scheduleOccurrenceId` when creating or updating a Treatment draft to link a same-patient `SCHEDULED` appointment. Once stored, the reference cannot be replaced through the Treatment API. Starting a linked draft checks the appointment again alongside Patient eligibility and the prescription acknowledged by the initiating nurse. Unlinked drafts remain available. Treatment never changes appointment attendance.
 
 ### Academic fallback topology
 

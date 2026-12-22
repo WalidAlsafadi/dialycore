@@ -3,17 +3,22 @@ set -euo pipefail
 
 cd "${1:?Supply a private temporary directory}"
 umask 077
+# Git Bash must pass X.509 subjects such as /CN=... unchanged to Windows OpenSSL.
+export MSYS2_ARG_CONV_EXCL='*'
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=DialyCore CI workload CA' \
     -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+    -addext 'subjectKeyIdentifier=hash' \
     -keyout workload-ca.key -out workload-ca.crt 2>/dev/null
 
 issue() {
     local name="$1" usage="$2"
     openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" \
         -keyout "$name.key" -out "$name.csr" 2>/dev/null
+    printf 'subjectAltName=DNS:%s,DNS:localhost\nextendedKeyUsage=%s\nkeyUsage=critical,digitalSignature,keyEncipherment\nbasicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\n' \
+        "$name" "$usage" > "$name.ext"
     openssl x509 -req -in "$name.csr" -CA workload-ca.crt -CAkey workload-ca.key -CAcreateserial \
         -days 1 -sha256 -out "$name.crt" \
-        -extfile <(printf 'subjectAltName=DNS:%s\nextendedKeyUsage=%s\nkeyUsage=digitalSignature,keyEncipherment\n' "$name" "$usage") \
+        -extfile "$name.ext" \
         2>/dev/null
 }
 

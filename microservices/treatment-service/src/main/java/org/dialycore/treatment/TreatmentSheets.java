@@ -1,6 +1,7 @@
 package org.dialycore.treatment;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -12,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -45,31 +47,44 @@ class TreatmentSheets {
     TreatmentSheet create(TreatmentSheet.Create body, JwtAuthenticationToken actor, UUID requestId, UUID key) {
         UUID id = UUID.randomUUID();
         if (key != null && db.sql("""
-                INSERT INTO treatment_sheet_request (actor_id, request_key, patient_id, planned_start_at, session_id)
-                VALUES (:actor, :key, :patient, :planned, :id) ON CONFLICT DO NOTHING
+                INSERT INTO treatment_sheet_request (actor_id, request_key, patient_id, planned_start_at,
+                    session_id, schedule_occurrence_id)
+                VALUES (:actor, :key, :patient, :planned, :id, :occurrence) ON CONFLICT DO NOTHING
                 """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("id", id).update() == 0) {
-            return db.sql("""
-                    SELECT session_id FROM treatment_sheet_request
-                    WHERE actor_id = :actor AND request_key = :key AND patient_id = :patient
-                        AND planned_start_at IS NOT DISTINCT FROM CAST(:planned AS timestamptz)
-                    """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
-                    .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
-                    .query(UUID.class).optional().map(this::get)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Idempotency key was already used for different request data"));
+                .param("id", id).param("occurrence", body.scheduleOccurrenceId(), Types.OTHER).update() == 0) {
+            return replay(body, actor, key).orElseThrow(TreatmentSheets::changedOrLocked);
         }
         var sheet = db.sql("""
                 INSERT INTO dialysis_sessions
-                    (session_id, patient_id, kind, planned_start_at, clinical_state, clinical_values)
-                VALUES (:id, :patient, 'PERFORMED', :planned, 'DRAFT', '{}'::jsonb)
+                    (session_id, patient_id, kind, planned_start_at, clinical_state, clinical_values, schedule_occurrence_id)
+                VALUES (:id, :patient, 'PERFORMED', :planned, 'DRAFT', '{}'::jsonb, :occurrence)
+                ON CONFLICT (schedule_occurrence_id) WHERE schedule_occurrence_id IS NOT NULL DO NOTHING
                 RETURNING *
                 """).param("id", id).param("patient", body.patientId())
                 .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
-                .query(rowMapper).single();
+                .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .query(rowMapper).optional().orElseThrow(TreatmentSheets::duplicateOccurrence);
         audit("SHEET_CREATED", sheet, actor, requestId);
         return sheet;
+    }
+
+    Optional<TreatmentSheet> replay(TreatmentSheet.Create body, JwtAuthenticationToken actor, UUID key) {
+        if (key == null) return Optional.empty();
+        return db.sql("""
+                SELECT session_id, patient_id = :patient
+                    AND planned_start_at IS NOT DISTINCT FROM CAST(:planned AS timestamptz)
+                    AND schedule_occurrence_id IS NOT DISTINCT FROM CAST(:occurrence AS uuid) AS same_request
+                FROM treatment_sheet_request WHERE actor_id = :actor AND request_key = :key
+                """).param("actor", actorId(actor)).param("key", key).param("patient", body.patientId())
+                .param("planned", body.plannedStartAt(), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
+                .query((row, index) -> {
+                    if (!row.getBoolean("same_request")) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key was already used for different request data");
+                    }
+                    return row.getObject("session_id", UUID.class);
+                }).optional().map(this::get);
     }
 
     TreatmentSheet get(UUID id) {
@@ -110,11 +125,14 @@ class TreatmentSheets {
                 object.put("targetWeightKg", prescribed.dryWeightKg());
             }
         }
-        var updated = db.sql("""
+        TreatmentSheet updated;
+        try {
+            updated = db.sql("""
                 UPDATE dialysis_sessions SET clinical_state = :state, started_at = :started, ended_at = :ended,
                     termination_reason = :reason, clinical_values = CAST(:measurements AS jsonb),
                     prescription_version_id = coalesce(:version, prescription_version_id),
                     prescription_snapshot = coalesce(CAST(:snapshot AS jsonb), prescription_snapshot),
+                    schedule_occurrence_id = coalesce(schedule_occurrence_id, :occurrence),
                     revision = revision + 1
                 WHERE session_id = :id AND revision = :revision AND signed_at IS NULL
                 RETURNING *
@@ -124,8 +142,12 @@ class TreatmentSheets {
                 .param("reason", body.terminationReason(), Types.VARCHAR)
                 .param("version", verified == null ? null : body.prescriptionVersionId(), Types.OTHER)
                 .param("snapshot", verified == null ? null : json.writeValueAsString(verified), Types.VARCHAR)
+                .param("occurrence", body.scheduleOccurrenceId(), Types.OTHER)
                 .param("measurements", json.writeValueAsString(values))
                 .query(rowMapper).optional().orElseThrow(TreatmentSheets::changedOrLocked);
+        } catch (DuplicateKeyException exception) {
+            throw duplicateOccurrence();
+        }
         audit("SHEET_UPDATED", updated, actor, requestId);
         return updated;
     }
@@ -168,5 +190,9 @@ class TreatmentSheets {
 
     private static ResponseStatusException changedOrLocked() {
         return new ResponseStatusException(HttpStatus.CONFLICT, "The treatment sheet changed or is locked");
+    }
+
+    private static ResponseStatusException duplicateOccurrence() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "Scheduling occurrence is already linked to another treatment sheet");
     }
 }

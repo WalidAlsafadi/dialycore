@@ -31,13 +31,16 @@ class TreatmentSheetController {
     private final TreatmentSheets sheets;
     private final PatientClient patients;
     private final OrdersPrescriptionClient prescriptions;
+    private final SchedulingOccurrenceClient occurrences;
     private final boolean ordersRequired;
 
     TreatmentSheetController(TreatmentSheets sheets, PatientClient patients, OrdersPrescriptionClient prescriptions,
+                             SchedulingOccurrenceClient occurrences,
                              @Value("${dialycore.orders.required:false}") boolean ordersRequired) {
         this.sheets = sheets;
         this.patients = patients;
         this.prescriptions = prescriptions;
+        this.occurrences = occurrences;
         this.ordersRequired = ordersRequired;
     }
 
@@ -47,12 +50,19 @@ class TreatmentSheetController {
                                          @RequestHeader(value = "X-Request-Id", required = false) UUID requestId,
                                          @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
                                          JwtAuthenticationToken actor) {
-        if (ordersRequired && key == null) {
+        UUID occurrenceId = body.scheduleOccurrenceId();
+        if ((ordersRequired || occurrenceId != null) && key == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
         }
-        requireOccurrenceVerification(body.scheduleOccurrenceId());
-        verifyPatient(body.patientId(), bearer);
-        TreatmentSheet sheet = sheets.create(body, actor, correlation(requestId), key);
+        verifyPatient(body.patientId(), bearer, ordersRequired || occurrenceId != null);
+        var existing = sheets.replay(body, actor, key);
+        TreatmentSheet sheet;
+        if (existing.isPresent()) {
+            sheet = existing.get();
+        } else {
+            if (occurrenceId != null) occurrences.verify(occurrenceId, body.patientId());
+            sheet = sheets.create(body, actor, correlation(requestId), key);
+        }
         return ResponseEntity.created(URI.create("/api/treatment-sheets/" + sheet.sessionId())).body(sheet);
     }
 
@@ -77,22 +87,29 @@ class TreatmentSheetController {
         if (current.revision() != body.revision() || current.signedAt() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The treatment sheet changed or is locked");
         }
-        requireOccurrenceVerification(body.scheduleOccurrenceId());
         boolean starting = current.state() == TreatmentSheet.State.DRAFT
                 && body.state() == TreatmentSheet.State.IN_PROGRESS;
-        if (starting) requireOccurrenceVerification(current.scheduleOccurrenceId());
-        boolean verifyPrescription = ordersRequired && starting;
+        UUID requested = body.scheduleOccurrenceId();
+        UUID linked = current.scheduleOccurrenceId();
+        boolean attaching = linked == null && requested != null;
+        if (requested != null && !requested.equals(linked)
+                && (linked != null || current.state() != TreatmentSheet.State.DRAFT || !current.state().canMoveTo(body.state()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The scheduling occurrence can only be linked once on a draft");
+        }
+        UUID occurrence = attaching ? requested : linked;
+        boolean verifyPrescription = starting && (ordersRequired || occurrence != null);
         if (!verifyPrescription && body.prescriptionVersionId() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A prescription version is linked only when starting");
         }
         TreatmentSheet.PrescribedSettings verified = null;
+        if (verifyPrescription || attaching) verifyPatient(current.patientId(), bearer, true);
         if (verifyPrescription) {
             if (body.prescriptionVersionId() == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "An issued prescription version is required");
             }
-            verifyPatient(current.patientId(), bearer);
             verified = prescriptions.verify(body.prescriptionVersionId(), current.patientId(), bearer);
         }
+        if (attaching || (starting && occurrence != null)) occurrences.verify(occurrence, current.patientId());
         return sheets.update(id, body, actor, correlation(requestId), verified);
     }
 
@@ -107,16 +124,9 @@ class TreatmentSheetController {
         return requestId == null ? UUID.randomUUID() : requestId;
     }
 
-    private static void requireOccurrenceVerification(UUID occurrenceId) {
-        if (occurrenceId != null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Authenticated Scheduling occurrence verification is unavailable");
-        }
-    }
-
-    private void verifyPatient(UUID patientId, String bearer) {
+    private void verifyPatient(UUID patientId, String bearer, boolean requireActive) {
         var patient = patients.verify(patientId, bearer);
-        if (ordersRequired && !"ACTIVE".equals(patient.status())) {
+        if (requireActive && !"ACTIVE".equals(patient.status())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Patient ACTIVE status could not be confirmed");
         }
     }

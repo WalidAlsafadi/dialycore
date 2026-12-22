@@ -16,9 +16,13 @@ services:
       DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/workload-scheduling-key
       DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
       DIALYCORE_WORKLOAD_IDENTITY_TRUST_STORE: file:/run/secrets/workload-trust
+      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8445"}}}}'
     secrets: [workload-scheduling-crt, workload-scheduling-key, workload-trust]
 
   treatment-service:
+    environment:
+      DIALYCORE_SCHEDULING_LOOKUP_ENABLED: "true"
+      SPRING_APPLICATION_JSON: '{"spring":{"ssl":{"bundle":{"pem":{"treatment-workload":{"keystore":{"certificate":"file:/run/secrets/workload-treatment-crt","private-key":"file:/run/secrets/workload-treatment-key"},"truststore":{"certificate":"file:/run/secrets/workload-ca"}}}}}}}'
     secrets: [workload-treatment-crt, workload-treatment-key, workload-ca]
 
 secrets:

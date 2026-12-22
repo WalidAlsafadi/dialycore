@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 
-from orders_demo import new_patient
+from orders_demo import ORDERS, new_patient
 from staff_demo import GATEWAY, ROOT, SHEETS, call, check, login
 
 
@@ -42,11 +42,11 @@ def write(url, body, token, expected=201, *, key=None, method=None):
     return call(url, body=body, token=token, key=key or uuid4(), expected=expected, method=method)
 
 
-def ready(admin):
+def ready(token, allowed=False):
     deadline = monotonic() + 90
     while True:
         try:
-            call(ROOMS, token=admin, expected=403)
+            call(ROOMS, token=token, expected=200 if allowed else 403)
             return
         except (RuntimeError, URLError):
             if monotonic() >= deadline:
@@ -177,6 +177,14 @@ def workload_request(url, token=None, method="GET", certificate=True):
     return body, status
 
 
+def issue_workload_token(issuer):
+    body, status = workload_request(issuer, method="POST")
+    check(status == "200", f"Treatment workload issuance returned {status}")
+    payload = json.loads(body)
+    check(payload["expiresIn"] == 60, "Workload token lifetime is incorrect")
+    return payload["accessToken"]
+
+
 def verify_internal(nurse, physician, occurrence, patient):
     internal = f"/internal/schedule-occurrences/{UUID(occurrence)}"
     call(OCCURRENCES + f"/{occurrence}", token=physician, expected=403)
@@ -207,14 +215,7 @@ def verify_internal(nurse, physician, occurrence, patient):
         """, "fixture", issuer, stdin_text=unauthorized_pem)
     check(unauthorized_status == "401", "Identity issued a token to an unregistered workload")
 
-    def issue():
-        body, status = workload_request(issuer, method="POST")
-        check(status == "200", f"Treatment workload issuance returned {status}")
-        payload = json.loads(body)
-        check(payload["expiresIn"] == 60, "Workload token lifetime is incorrect")
-        return payload["accessToken"]
-
-    token = issue()
+    token = issue_workload_token(issuer)
     issued = monotonic()
     body, status = workload_request(lookup, token=token)
     check(status == "200" and json.loads(body)["patientId"] == str(patient) and
@@ -238,13 +239,7 @@ def verify_internal(nurse, physician, occurrence, patient):
 
     sleep(max(0, 61 - (monotonic() - issued)))
     check(workload_request(lookup, token=token)[1] == "401", "Lookup accepted an expired workload token")
-    fresh_token = issue()
-    sql("identity-db", "dialycore_identity",
-        f"UPDATE workload_credential SET revoked_at = CURRENT_TIMESTAMP WHERE certificate_thumbprint = '{thumbprint}'")
-    check(workload_request(lookup, token=fresh_token)[1] == "401" and workload_request(issuer, method="POST")[1] == "401",
-          "Revocation did not block an issued token and new issuance")
-    print("Treatment workload demo passed. Verified mTLS possession, expiry, revocation, unregistered client, "
-          "ordinary staff and invalid signature denial, private routing, and service audit.")
+    return thumbprint, issuer, lookup
 
 
 def verify_storage(room, monday_id, wednesday_id, exception, patient):
@@ -273,40 +268,74 @@ def verify_storage(room, monday_id, wednesday_id, exception, patient):
     check(treatment == "0|t", "Appointments created treatment rows or crossed the database boundary")
 
 
-def verify_treatment_reference_guard(nurse, patient, occurrence):
-    appointment_url = OCCURRENCES + f"/{occurrence}"
-    before = call(appointment_url, token=nurse)
+def verify_treatment_linkage(nurse, physician, patient, other, room, today, occurrence, ineligible, credential):
     body = {"patientId": str(patient)}
-    write(SHEETS, {**body, "scheduleOccurrenceId": str(occurrence)}, nurse, 503)
-    draft = write(SHEETS, body, nurse)
-    draft_id = UUID(draft["sessionId"])
-    check("scheduleOccurrenceId" not in draft and draft["state"] == "DRAFT",
-          "Unlinked draft no longer preserves the staff API contract")
-    write(SHEETS + f"/{draft_id}", {"state": "DRAFT", "revision": 0, "measurements": {},
-          "scheduleOccurrenceId": str(occurrence)}, nurse, 503, method="PUT")
-    check(call(SHEETS + f"/{draft_id}", token=nurse) == draft and call(appointment_url, token=nurse) == before,
-          "A rejected linkage altered the appointment or its treatment draft")
+    linked_body = {**body, "scheduleOccurrenceId": str(occurrence)}
+    write(SHEETS, {**linked_body, "patientId": str(other)}, nurse, 422)
+    write(SHEETS, linked_body, physician, 403)
+    for invalid in (*ineligible, UUID(int=0)):
+        write(SHEETS, {**body, "scheduleOccurrenceId": str(invalid)}, nurse, 422)
+    key = uuid4()
+    draft = write(SHEETS, linked_body, nurse, key=key)
+    check(draft["scheduleOccurrenceId"] == str(occurrence), "Treatment did not persist the verified reference")
+    check(write(SHEETS, linked_body, nurse, key=key) == draft, "Linked creation did not replay the original draft")
+    write(SHEETS, body, nurse, 409, key=key)
+    write(SHEETS, linked_body, nurse, 409)
+    unlinked = write(SHEETS, body, nurse)
+    check("scheduleOccurrenceId" not in unlinked, "Unlinked staff payload changed")
+    unlinked_url = SHEETS + "/" + unlinked["sessionId"]
+    draft_update = {"state": "DRAFT", "revision": 0, "measurements": {}}
+    write(unlinked_url, {**draft_update, "scheduleOccurrenceId": str(occurrence)}, nurse, 409, method="PUT")
 
-    # Exercise only the database constraint in a rolled-back synthetic transaction.
-    sql("treatment-db", "dialycore_treatment", f"""
-        BEGIN;
-        UPDATE dialysis_sessions SET schedule_occurrence_id = '{occurrence}' WHERE session_id = '{draft_id}';
-        DO $$
-        DECLARE violated_constraint text;
-        BEGIN
-            INSERT INTO dialysis_sessions
-                (session_id, patient_id, kind, clinical_state, clinical_values, schedule_occurrence_id)
-            VALUES ('{uuid4()}', '{patient}', 'PERFORMED', 'DRAFT', '{{}}', '{occurrence}');
-            RAISE EXCEPTION 'Duplicate occurrence link was accepted';
-        EXCEPTION WHEN unique_violation THEN
-            GET STACKED DIAGNOSTICS violated_constraint = CONSTRAINT_NAME;
-            IF violated_constraint <> 'dialysis_sessions_schedule_occurrence_unique' THEN
-                RAISE;
-            END IF;
-        END;
-        $$;
-        ROLLBACK;
-        """)
+    cancelled = UUID(write(OCCURRENCES, book(room, patient, today, "CANCELLED-FIXTURE"), nurse)["occurrenceId"])
+    blocked = write(SHEETS, {**body, "scheduleOccurrenceId": str(cancelled)}, nurse)
+    write(OCCURRENCES + f"/{cancelled}/status", {"status": "CANCELLED", "reason": "Synthetic cancellation"},
+          nurse, 200, method="PATCH")
+    write(SHEETS, {**body, "scheduleOccurrenceId": str(cancelled)}, nurse, 422)
+    pending = UUID(write(OCCURRENCES, book(room, patient, today, "OUTAGE-FIXTURE"), nurse)["occurrenceId"])
+    attached = write(unlinked_url, {**draft_update, "scheduleOccurrenceId": str(pending)}, nurse, 200, method="PUT")
+    check(attached["scheduleOccurrenceId"] == str(pending), "Existing draft attachment was not saved")
+    write(unlinked_url, {**draft_update, "revision": 1, "scheduleOccurrenceId": str(occurrence)}, nurse, 409, method="PUT")
+
+    prescription = write(ORDERS, {**body, "settings": {"dryWeightKg": 70, "orderedDurationHours": 4,
+                         "frequencyPerWeek": 3, "bloodFlowMlMin": 200, "dialysateFlowMlMin": 400,
+                         "dialyzerType": "Synthetic integration fixture"}}, physician)
+    order = ORDERS + "/" + prescription["versionId"]
+    write(order + "/issue", {}, physician, 200)
+    draft_url = SHEETS + "/" + draft["sessionId"]
+    start = {"revision": 0, "state": "IN_PROGRESS", "startedAt": f"{today}T08:00:00Z",
+             "measurements": {}, "prescriptionVersionId": prescription["versionId"]}
+    write(draft_url, start, nurse, 422, method="PUT")
+    write(order + "/acknowledgments", {}, nurse, 200)
+    write(SHEETS + "/" + blocked["sessionId"], start, nurse, 422, method="PUT")
+    started = write(draft_url, start, nurse, 200, method="PUT")
+    check(started["scheduleOccurrenceId"] == str(occurrence) and started["state"] == "IN_PROGRESS",
+          "Treatment start did not retain the revalidated occurrence")
+    check(call(OCCURRENCES + f"/{occurrence}", token=nurse)["status"] == "SCHEDULED",
+          "Starting Treatment changed appointment attendance")
+    completed = write(draft_url, {"revision": 1, "state": "COMPLETED", "startedAt": start["startedAt"],
+                      "endedAt": f"{today}T12:00:00Z", "measurements": {"notes": "Synthetic historical sheet"}},
+                      nurse, 200, method="PUT")
+    signed = write(draft_url + "/sign", {"revision": completed["revision"]}, nurse, 200)
+
+    active_start = {**start, "revision": attached["revision"]}
+    compose("stop", "scheduling-service")
+    try:
+        write(unlinked_url, active_start, nurse, 503, method="PUT")
+        check(call(unlinked_url, token=nurse) == attached, "An outage changed the draft")
+    finally:
+        compose("up", "-d", "--wait", "--wait-timeout", "120", "--no-deps", "scheduling-service")
+    ready(nurse, allowed=True)
+    thumbprint, issuer, lookup = credential
+    issued = issue_workload_token(issuer)
+    sql("identity-db", "dialycore_identity",
+        f"UPDATE workload_credential SET revoked_at = CURRENT_TIMESTAMP WHERE certificate_thumbprint = '{thumbprint}'")
+    check(workload_request(lookup, token=issued)[1] == "401" and workload_request(issuer, method="POST")[1] == "401",
+          "Revocation did not block an issued token and new issuance")
+    write(unlinked_url, active_start, nurse, 503, method="PUT")
+    check(call(unlinked_url, token=nurse) == attached and call(draft_url, token=nurse) == signed,
+          "Revocation changed a draft or the signed historical treatment")
+    check(call(OCCURRENCES + f"/{pending}", token=nurse)["status"] == "SCHEDULED", "Failure changed appointment attendance")
     stored = sql("treatment-db", "dialycore_treatment", f"""
         SELECT count(*), count(schedule_occurrence_id),
             NOT EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a
@@ -315,9 +344,9 @@ def verify_treatment_reference_guard(nurse, patient, occurrence):
                     AND a.attname = 'schedule_occurrence_id')
         FROM dialysis_sessions WHERE patient_id = '{patient}'
         """)
-    check(stored == "1|0|t", "Treatment persisted an unverified occurrence or created a cross-service foreign key")
-    print("Treatment occurrence groundwork passed. Rejected unverified links, preserved unlinked drafts and appointments, "
-          "and verified PostgreSQL uniqueness without a foreign key.")
+    check(stored == "3|3|t", "Failed links persisted or Treatment created a cross-service foreign key")
+    print("Treatment Scheduling integration passed. Verified linkage, duplicate denial, invalid occurrences, "
+          "Patient and Orders checks, linked-start revalidation, outage and revocation, and signed history.")
 
 
 def main():
@@ -341,9 +370,14 @@ def main():
     first, monday_id, wednesday_id, link = missed_and_replaced(nurse, patient, room, monday)
     verify_revision(nurse, first, patient, room, other_room, monday + timedelta(days=14))
     concurrent_last_slot(nurse, (patient, other), room, today + timedelta(days=15))
-    verify_internal(nurse, physician, wednesday_id, patient)
+    credential = verify_internal(nurse, physician, wednesday_id, patient)
     verify_storage(room, monday_id, wednesday_id, link, patient)
-    verify_treatment_reference_guard(nurse, patient, UUID(link["replacementOccurrenceId"]))
+    changed = write(OCCURRENCES, book(other_room, patient, today, "CHANGE-FIXTURE"), nurse)["occurrenceId"]
+    write(EXCEPTIONS, {"occurrenceId": changed, "roomId": str(other_room),
+                       "appointmentDate": today.isoformat(), "period": "REPLACEMENT-FIXTURE",
+                       "reason": "Synthetic reschedule"}, nurse)
+    verify_treatment_linkage(nurse, physician, patient, other, other_room, today, UUID(link["replacementOccurrenceId"]),
+                             (monday_id, wednesday_id, changed), credential)
     print("Scheduling demo passed. Verified eligibility, grants, protected lookup, independent PostgreSQL, "
           "concurrent capacity, conflicts without cancellation, Monday/Wednesday history, explicit replacement, "
           "recurrence rollback and versioning, and transactional audit.")

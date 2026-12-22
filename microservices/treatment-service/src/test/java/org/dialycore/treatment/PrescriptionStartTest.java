@@ -23,7 +23,8 @@ class PrescriptionStartTest {
     private final PatientClient patients = mock(PatientClient.class);
     private final OrdersPrescriptionClient orders = mock(OrdersPrescriptionClient.class);
     private final JwtAuthenticationToken actor = mock(JwtAuthenticationToken.class);
-    private final TreatmentSheetController controller = new TreatmentSheetController(sheets, patients, orders, true);
+    private final TreatmentSheetController controller = new TreatmentSheetController(sheets, patients, orders,
+            mock(SchedulingOccurrenceClient.class), true);
     private final UUID patient = UUID.randomUUID();
     private final UUID session = UUID.randomUUID();
     private final UUID version = UUID.randomUUID();
