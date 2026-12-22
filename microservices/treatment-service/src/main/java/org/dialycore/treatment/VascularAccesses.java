@@ -30,14 +30,14 @@ class VascularAccesses {
         int reserved = db.sql("""
                 INSERT INTO vascular_access_registration (actor_id, request_key, access_id, requested_primary)
                 VALUES (:actor, :key, :id, :primary) ON CONFLICT DO NOTHING
-                """).param("actor", actorId(actor)).param("key", key).param("id", id).param("primary", input.isPrimary()).update();
+                """).param("actor", actorId(actor)).param("key", key).param("id", id).param("primary", input.primaryRequested()).update();
         if (reserved == 0) {
             return db.sql("""
                     SELECT v.* FROM vascular_access_registration r JOIN vascular_access v USING (access_id)
                     WHERE r.actor_id = :actor AND r.request_key = :key AND r.requested_primary = :primary
                       AND v.patient_id = :patient AND v.access_type = :type AND v.site = :site
                       AND v.side = :side AND v.established_date = :established
-                    """).param("actor", actorId(actor)).param("key", key).param("primary", input.isPrimary())
+                    """).param("actor", actorId(actor)).param("key", key).param("primary", input.primaryRequested())
                     .param("patient", input.patientId()).param("type", input.accessType().strip())
                     .param("site", input.site().strip()).param("side", input.side().strip())
                     .param("established", input.establishedDate()).query(VascularAccess.class).optional().orElseThrow(() ->
@@ -50,7 +50,7 @@ class VascularAccesses {
                         established_date, approved_by_user_id, created_by_user_id, updated_by_user_id)
                     VALUES (:id, :patient, :type, :site, :side, :primary, :established, :actor, :actor, :actor) RETURNING *
                     """).param("id", id).param("patient", input.patientId()).param("type", input.accessType().strip())
-                    .param("site", input.site().strip()).param("side", input.side().strip()).param("primary", input.isPrimary())
+                    .param("site", input.site().strip()).param("side", input.side().strip()).param("primary", input.primaryRequested())
                     .param("established", input.establishedDate()).param("actor", actorId(actor)).query(VascularAccess.class).single();
         } catch (DuplicateKeyException failure) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Patient already has a current primary vascular access");

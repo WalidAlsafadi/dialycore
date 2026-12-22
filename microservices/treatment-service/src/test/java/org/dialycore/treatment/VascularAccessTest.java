@@ -9,11 +9,27 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 class VascularAccessTest {
     private final UUID patient = UUID.randomUUID();
     private final UUID actor = UUID.randomUUID();
     private final LocalDate established = LocalDate.of(2020, 1, 1);
+
+    @Test
+    void registrationDefaultsToSecondaryWithoutAPrimaryFlag() {
+        var mapper = JsonMapper.builder().build();
+        var payload = """
+                {"patientId":"%s","accessType":"Synthetic type","site":"Synthetic site",
+                 "side":"Synthetic side","establishedDate":"2020-01-01"%s}
+                """;
+        assertThat(mapper.readValue(payload.formatted(patient, ""), VascularAccess.Create.class).primaryRequested())
+                .isFalse();
+        assertThat(mapper.readValue(payload.formatted(patient, ",\"isPrimary\":false"), VascularAccess.Create.class)
+                .primaryRequested()).isFalse();
+        assertThat(mapper.readValue(payload.formatted(patient, ",\"isPrimary\":true"), VascularAccess.Create.class)
+                .primaryRequested()).isTrue();
+    }
 
     @Test
     void acceptsAnEstablishedSecondaryAccessAndSnapshotsTheDocumentedDetails() {

@@ -29,7 +29,11 @@ record VascularAccess(UUID accessId, UUID patientId, String accessType, String s
 
     record Create(@NotNull UUID patientId, @NotBlank @Size(max = 100) String accessType,
                   @NotBlank @Size(max = 120) String site, @NotBlank @Size(max = 80) String side,
-                  @NotNull @PastOrPresent LocalDate establishedDate, boolean isPrimary) {}
+                  @NotNull @PastOrPresent LocalDate establishedDate, Boolean isPrimary) {
+        boolean primaryRequested() {
+            return Boolean.TRUE.equals(isPrimary);
+        }
+    }
     record End(@NotNull @PastOrPresent LocalDate endedDate) {}
     record Snapshot(String accessType, String site, String side, LocalDate establishedDate, UUID approvedByUserId) {}
 }
