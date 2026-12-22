@@ -1,0 +1,40 @@
+# Layer over the Scheduling stack. The TLS ports stay inside Compose.
+services:
+  identity-service:
+    environment:
+      DIALYCORE_WORKLOAD_TLS_PORT: 8443
+      DIALYCORE_WORKLOAD_TLS_CERTIFICATE: /run/secrets/workload-identity-crt
+      DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/workload-identity-key
+      DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
+      SPRING_APPLICATION_JSON: '{"eureka":{"instance":{"metadata-map":{"workload-tls-port":"8443"}}}}'
+    secrets: [workload-identity-crt, workload-identity-key, workload-trust]
+
+  scheduling-service:
+    environment:
+      DIALYCORE_WORKLOAD_TLS_PORT: 8445
+      DIALYCORE_WORKLOAD_TLS_CERTIFICATE: /run/secrets/workload-scheduling-crt
+      DIALYCORE_WORKLOAD_TLS_KEY: /run/secrets/workload-scheduling-key
+      DIALYCORE_WORKLOAD_TLS_CLIENT_TRUST_STORE: /run/secrets/workload-trust
+      DIALYCORE_WORKLOAD_IDENTITY_TRUST_STORE: file:/run/secrets/workload-trust
+    secrets: [workload-scheduling-crt, workload-scheduling-key, workload-trust]
+
+  treatment-service:
+    secrets: [workload-treatment-crt, workload-treatment-key, workload-ca]
+
+secrets:
+  workload-identity-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/identity-service.crt
+  workload-identity-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/identity-service.key
+  workload-scheduling-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/scheduling-service.crt
+  workload-scheduling-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/scheduling-service.key
+  workload-treatment-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-service.crt
+  workload-treatment-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/treatment-service.key
+  workload-ca:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/workload-ca.crt
+  workload-trust:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/workload-trust.p12

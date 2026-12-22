@@ -1,10 +1,14 @@
 """Verify Scheduling through Gateway and its independent disposable CI database."""
 
 import json
+import base64
+import hashlib
 import os
+import ssl
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from threading import Barrier
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
@@ -25,6 +29,7 @@ def compose(*args, stdin_text=None):
     return subprocess.check_output([
         "docker", "compose", "-f", str(ROOT / "compose.yml"), "-f", str(ROOT / "compose.staff.yml"),
         "-f", str(ROOT / "compose.orders.yml"), "-f", str(ROOT / "compose.scheduling.yml"),
+        "-f", str(ROOT / "compose.workload.yml"),
         "-p", os.getenv("ORDERS_COMPOSE_PROJECT", "dialycore-staff"), *args,
     ], text=True, input=stdin_text).strip()
 
@@ -53,9 +58,8 @@ def grant_fixture_permissions():
     sql("identity-db", "dialycore_identity", """
         INSERT INTO staff_permission_overrides (staff_id, permission_code, allowed)
         SELECT a.staff_id, p.permission_code, true FROM staff_accounts a CROSS JOIN permissions p
-        WHERE (a.username = 'demo-nurse' AND p.permission_code IN
-            ('scheduling.read', 'scheduling.book', 'scheduling.outcomes', 'scheduling.resources'))
-           OR (a.username = 'demo-physician' AND p.permission_code = 'scheduling.lookup')
+        WHERE a.username = 'demo-nurse' AND p.permission_code IN
+            ('scheduling.read', 'scheduling.book', 'scheduling.outcomes', 'scheduling.resources')
         ON CONFLICT DO NOTHING
         """)
 
@@ -162,25 +166,85 @@ def concurrent_last_slot(nurse, patients, room, date):
     write(OCCURRENCES, book(room, patients[0], date, "LAST"), nurse, 409)
 
 
+def workload_request(url, token=None, method="GET", certificate=True):
+    cert = ["--cert", "/run/secrets/workload-treatment-crt", "--key", "/run/secrets/workload-treatment-key"]
+    headers = f"Authorization: Bearer {token}\n" if token else ""
+    output = compose("exec", "-T", "treatment-service", "curl", "-sS", "--max-time", "10",
+                     "--cacert", "/run/secrets/workload-ca", *(cert if certificate else []),
+                     "-X", method, "-H", "@-", "-w", "\nHTTP_STATUS=%{http_code}", url, stdin_text=headers)
+    body, marker, status = output.rpartition("HTTP_STATUS=")
+    check(marker and status.isdecimal(), "Workload call did not provide an HTTP status")
+    return body, status
+
+
 def verify_internal(nurse, physician, occurrence, patient):
     internal = f"/internal/schedule-occurrences/{UUID(occurrence)}"
-    call(GATEWAY + internal, token=physician, expected=404)
     call(OCCURRENCES + f"/{occurrence}", token=physician, expected=403)
+    issuer_path = "/internal/workload-token"
+    issuer = "https://identity-service:8443" + issuer_path
+    lookup = "https://scheduling-service:8445" + internal
+    call(GATEWAY + issuer_path, method="POST", expected=404)
+    call(GATEWAY + internal, token=nurse, expected=404)
 
-    def direct(token):
-        headers = f"Authorization: Bearer {token}\n" if token else ""
-        output = compose("exec", "-T", "scheduling-service", "curl", "-sS", "-H", "@-",
-                         "-w", "\nHTTP_STATUS=%{http_code}", "http://127.0.0.1:8085" + internal,
-                         stdin_text=headers)
-        body, marker, status = output.rpartition("HTTP_STATUS=")
-        check(marker and status.isdecimal(), "Direct occurrence lookup did not provide an HTTP status")
-        return body, status
+    pki = Path(os.environ["WORKLOAD_PKI_DIR"])
+    certificate = ssl.PEM_cert_to_DER_cert((pki / "treatment-service.crt").read_text())
+    thumbprint = base64.urlsafe_b64encode(hashlib.sha256(certificate).digest()).decode().rstrip("=")
+    sql("identity-db", "dialycore_identity", f"""
+        INSERT INTO workload_credential (certificate_thumbprint, workload_id)
+        VALUES ('{thumbprint}', 'treatment-service')
+        """)
 
-    check(direct(None)[1] == "401" and direct(nurse)[1] == "403", "Internal authorization was bypassed")
-    body, status = direct(physician)
+    check(workload_request(issuer, method="POST", certificate=False)[1] == "401",
+          "Identity issued a service token without a client certificate")
+    unauthorized_pem = (pki / "unregistered-workload.crt").read_text() + (pki / "unregistered-workload.key").read_text()
+    unauthorized_status = compose("exec", "-T", "treatment-service", "sh", "-ec", """
+        umask 077
+        pem="$(mktemp)"
+        trap 'rm -f -- "$pem"' EXIT
+        cat > "$pem"
+        curl -sS --max-time 10 --cacert /run/secrets/workload-ca --cert "$pem" --key "$pem" \
+            -X POST -o /dev/null -w '%{http_code}' "$1"
+        """, "fixture", issuer, stdin_text=unauthorized_pem)
+    check(unauthorized_status == "401", "Identity issued a token to an unregistered workload")
+
+    def issue():
+        body, status = workload_request(issuer, method="POST")
+        check(status == "200", f"Treatment workload issuance returned {status}")
+        payload = json.loads(body)
+        check(payload["expiresIn"] == 60, "Workload token lifetime is incorrect")
+        return payload["accessToken"]
+
+    token = issue()
+    issued = monotonic()
+    body, status = workload_request(lookup, token=token)
     check(status == "200" and json.loads(body)["patientId"] == str(patient) and
           set(json.loads(body)) == {"occurrenceId", "patientId", "appointmentDate", "period", "status"},
           "Protected internal lookup did not return its minimal verified reference")
+    check(workload_request(lookup, token=token, certificate=False)[1] == "401" and
+          workload_request(lookup, token=nurse)[1] == "401" and workload_request(lookup)[1] == "401",
+          "Private lookup accepted a bearer without its client certificate, staff token, or missing token")
+    parts = token.split(".")
+    parts[2] = ("A" if parts[2][0] != "A" else "B") + parts[2][1:]
+    check(workload_request(lookup, token=".".join(parts))[1] == "401", "Lookup accepted an invalid signature")
+    check(workload_request("https://scheduling-service:8445/api/schedule-rooms", token=token)[1] == "401",
+          "Workload token acquired public Scheduling access")
+    call(GATEWAY + internal, token=token, expected=401)
+    audit = sql("scheduling-db", "dialycore_scheduling", f"""
+        SELECT count(*) FROM outbox_event WHERE payload->>'entity_id' = '{UUID(occurrence)}'
+          AND payload->>'actor_type' = 'SERVICE' AND payload->>'actor_name_snapshot' = 'treatment-service'
+          AND NOT (payload ? 'actor_user_id')
+        """)
+    check(audit == "1", "The private read was not audited as a workload")
+
+    sleep(max(0, 61 - (monotonic() - issued)))
+    check(workload_request(lookup, token=token)[1] == "401", "Lookup accepted an expired workload token")
+    fresh_token = issue()
+    sql("identity-db", "dialycore_identity",
+        f"UPDATE workload_credential SET revoked_at = CURRENT_TIMESTAMP WHERE certificate_thumbprint = '{thumbprint}'")
+    check(workload_request(lookup, token=fresh_token)[1] == "401" and workload_request(issuer, method="POST")[1] == "401",
+          "Revocation did not block an issued token and new issuance")
+    print("Treatment workload demo passed. Verified mTLS possession, expiry, revocation, unregistered client, "
+          "ordinary staff and invalid signature denial, private routing, and service audit.")
 
 
 def verify_storage(room, monday_id, wednesday_id, exception, patient):

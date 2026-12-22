@@ -43,13 +43,24 @@ class SchedulingWrites {
     }
 
     void audit(String action, String entity, UUID id, UUID patient, JwtAuthenticationToken actor, UUID correlation) {
+        audit(action, entity, id, patient, "STAFF", actorId(actor), actor.getName(), correlation);
+    }
+
+    void auditWorkloadLookup(UUID id, UUID patient, String workload) {
+        audit("SCHEDULING_RECORD_READ", "INTERNAL_OCCURRENCE_REFERENCE", id, patient,
+                "SERVICE", null, workload, UUID.randomUUID());
+    }
+
+    private void audit(String action, String entity, UUID id, UUID patient, String actorType, UUID actorId,
+                       String actorName, UUID correlation) {
         var event = json.createObjectNode();
         event.put("source_service", "scheduling-service");
         event.put("event_category", "CLINICAL");
         event.put("action", action);
         event.put("outcome", "SUCCESS");
-        event.put("actor_type", "STAFF");
-        event.put("actor_user_id", actorId(actor).toString());
+        event.put("actor_type", actorType);
+        if (actorId != null) event.put("actor_user_id", actorId.toString());
+        event.put("actor_name_snapshot", actorName);
         event.put("entity_type", entity);
         event.put("entity_id", id.toString());
         if (patient != null) event.put("patient_id", patient.toString());

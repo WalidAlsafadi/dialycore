@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "${1:?Supply a private temporary directory}"
+umask 077
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=DialyCore CI workload CA' \
+    -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+    -keyout workload-ca.key -out workload-ca.crt 2>/dev/null
+
+issue() {
+    local name="$1" usage="$2"
+    openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" \
+        -keyout "$name.key" -out "$name.csr" 2>/dev/null
+    openssl x509 -req -in "$name.csr" -CA workload-ca.crt -CAkey workload-ca.key -CAcreateserial \
+        -days 1 -sha256 -out "$name.crt" \
+        -extfile <(printf 'subjectAltName=DNS:%s\nextendedKeyUsage=%s\nkeyUsage=digitalSignature,keyEncipherment\n' "$name" "$usage") \
+        2>/dev/null
+}
+
+issue identity-service serverAuth
+issue scheduling-service serverAuth
+issue treatment-service clientAuth
+issue unregistered-workload clientAuth
+keytool -importcert -noprompt -alias workload-ca -file workload-ca.crt \
+    -keystore workload-trust.p12 -storetype PKCS12 -storepass changeit >/dev/null 2>&1
+# Compose binds the files read-only. The host directory stays private and the services run as UID 10001.
+chmod 0444 identity-service.{crt,key} scheduling-service.{crt,key} treatment-service.{crt,key} workload-ca.crt workload-trust.p12

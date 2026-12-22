@@ -2,6 +2,7 @@ package org.dialycore.scheduling;
 
 import static org.dialycore.scheduling.ScheduleModels.*;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -11,6 +12,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,13 +30,15 @@ class SchedulingController {
     private final ScheduleOccurrences occurrences;
     private final RecurringSchedules schedules;
     private final SchedulingWrites writes;
+    private final SchedulingWorkloadAccess workload;
 
     SchedulingController(ScheduleResources resources, ScheduleOccurrences occurrences, RecurringSchedules schedules,
-                         SchedulingWrites writes) {
+                         SchedulingWrites writes, SchedulingWorkloadAccess workload) {
         this.resources = resources;
         this.occurrences = occurrences;
         this.schedules = schedules;
         this.writes = writes;
+        this.workload = workload;
     }
 
     @PostMapping("/api/schedule-rooms")
@@ -134,10 +139,11 @@ class SchedulingController {
         return result;
     }
 
-    @GetMapping("/internal/schedule-occurrences/{id}")
-    OccurrenceReference lookup(@PathVariable UUID id, JwtAuthenticationToken actor) {
+    @GetMapping(SchedulingWorkloadSecurity.LOOKUP + "/{id}")
+    OccurrenceReference lookup(@PathVariable UUID id, @AuthenticationPrincipal Jwt token, HttpServletRequest request) {
+        workload.verify(token, request);
         var occurrence = occurrences.get(id);
-        recordRead("INTERNAL_OCCURRENCE_REFERENCE", id, occurrence.patientId(), actor);
+        writes.auditWorkloadLookup(id, occurrence.patientId(), token.getSubject());
         return new OccurrenceReference(id, occurrence.patientId(), occurrence.appointmentDate(),
                 occurrence.period(), occurrence.status());
     }

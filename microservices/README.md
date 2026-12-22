@@ -124,11 +124,19 @@ Use the staff and Orders environment above. Set `SCHEDULING_DB_PASSWORD` to a ge
 | Record attendance, absence or cancellation | `PATCH /api/schedule-occurrences/{id}/status` | `scheduling.outcomes` |
 | Explicitly reschedule or read exception history | `POST /api/schedule-exceptions`, `GET /api/schedule-exceptions?occurrenceId={id}`, `GET /api/schedule-exceptions/{id}` | Book for rescheduling, read for reads |
 
-Writes take a UUID `Idempotency-Key`. Plans, bookings, and replacements also require the caller to pass Patient Service's protected eligibility lookup. Service-internal `GET /internal/schedule-occurrences/{id}` needs the separate proposed `scheduling.lookup` grant. It returns the occurrence UUID, patient UUID, date, period, and status through the private backplane. No Scheduling grants are seeded. The demo grants do not establish hospital role or patient-scope policy.
+Writes take a UUID `Idempotency-Key`. Plans, bookings, and replacements also require the caller to pass Patient Service's protected eligibility lookup. The private occurrence lookup uses the Treatment workload identity described below. No staff Scheduling grants are seeded. The demo grants do not establish hospital role or patient-scope policy.
 
 An occurrence is explicitly booked for a date using an applicable slot, or using a patient, room, date and period for an ad hoc appointment. Periods are opaque case-insensitive codes. A capacity drop is recorded with a reason and a `capacityConflict` flag if it is below the current reservation count. Only an explicit rescheduling request creates a replacement for a missed appointment.
 
 The initial recurring-version API encodes open and superseded versions as `OPEN` and `SUPERSEDED`. A future-effective revision requires the latest schedule ID and a reason. It replaces eligible materialized dates, records removed slots as cancellations, and rejects ambiguous period moves. A transaction preserves the previous plan and bookings if revised capacity is unavailable. New dates or weekdays require explicit materialization. Recurrence cutoff uses `SCHEDULING_ZONE`, which defaults to UTC for synthetic verification. The operational timezone, planning horizon, window for outcomes, permanent room activation workflow, and approved cause codes remain policy decisions.
+
+#### Private Treatment workload lookup
+
+Add `compose.workload.yml` after the Scheduling overlay to enable the private TLS listeners. `WORKLOAD_PKI_DIR` points to a private directory outside the checkout. Provide distinct Identity and Scheduling server certificates and keys for `identity-service` and `scheduling-service`, a Treatment client certificate and key, a trusted CA PEM, and a public-CA PKCS#12 trust store. The filenames and mounts are in the overlay. `prepare_workload_ci.sh` generates synthetic one-day material for the disposable Linux job.
+
+Enroll the Treatment certificate through the authorized Identity database provisioning process. Insert its base64url SHA-256 DER certificate thumbprint into `workload_credential.certificate_thumbprint` with `workload_id = 'treatment-service'`. A new certificate can be enrolled before retiring the previous credential. Set `revoked_at` on the old row to revoke it. Identity retains registration history and checks revocation on access as well as issuance.
+
+The workload obtains a certificate-bound 60-second access token from `POST https://identity-service:8443/internal/workload-token`. It presents its client certificate and the token to `GET https://scheduling-service:8445/internal/schedule-occurrences/{id}`. The lookup returns the occurrence UUID, patient UUID, date, period, and status. The workload token can only serve this lookup and its internal status verification. Neither endpoint is exposed through Gateway. The staff Treatment flow still rejects a supplied occurrence link until a later milestone integrates the lookup with staff and Patient checks.
 
 ### Academic fallback topology
 

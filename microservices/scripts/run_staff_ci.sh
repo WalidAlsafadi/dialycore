@@ -20,7 +20,7 @@ cleanup() {
         "${compose[@]}" logs --tail 100
     fi
     "${compose[@]}" down
-    rm -f -- "$STAFF_PRIVATE_KEY_FILE" "$STAFF_PUBLIC_KEY_FILE"
+    rm -f -- "$key_dir"/*
     rmdir -- "$key_dir"
 }
 trap cleanup EXIT
@@ -47,6 +47,8 @@ python3 -B microservices/scripts/orders_demo.py
 python3 -B microservices/scripts/medications_demo.py
 
 export SCHEDULING_DB_PASSWORD="$(openssl rand -hex 24)"
-compose+=( -f microservices/compose.scheduling.yml )
+export WORKLOAD_PKI_DIR="$key_dir"
+bash microservices/scripts/prepare_workload_ci.sh "$WORKLOAD_PKI_DIR"
+compose+=( -f microservices/compose.scheduling.yml -f microservices/compose.workload.yml )
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/scheduling_demo.py

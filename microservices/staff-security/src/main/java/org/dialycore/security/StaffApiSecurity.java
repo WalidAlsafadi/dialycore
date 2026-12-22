@@ -46,8 +46,6 @@ public class StaffApiSecurity {
                 .addFilterAfter(new CurrentStaffFilter(loadBalancer.getObject()), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/internal/schedule-occurrences/*")
-                        .hasAuthority("scheduling.lookup")
                         .requestMatchers(HttpMethod.GET, "/api/schedule-rooms", "/api/schedule-rooms/*",
                                 "/api/schedule-rooms/*/capacity-overrides", "/api/recurring-schedules",
                                 "/api/recurring-schedules/*", "/api/schedule-occurrences", "/api/schedule-occurrences/*",

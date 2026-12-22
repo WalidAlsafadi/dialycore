@@ -1,5 +1,15 @@
 # DialyCore implementation progress
 
+## Treatment workload identity checkpoint, 22 December 2026
+
+**Implemented.** Identity Flyway V5 creates a separate `treatment-service` workload principal and certificate registration table. The principal has no staff account, device session, or roles. Enrollment stores only the registered client's SHA-256 certificate thumbprint. Identity issues a 60-second RS256 JWT over its private TLS listener after client certificate authentication and enrollment verification. The signed token has a workload type, the exact `dialycore-scheduling-internal` audience, and the single `scheduling.lookup` scope. It is bound to the presenting certificate.
+
+**Authorization.** Scheduling reserves the private lookup for Treatment workload tokens on its TLS listener. It checks the scope, audience, signature, exact expiry and client certificate binding, then checks credential status over authenticated HTTPS to discovered Identity before reading. Revocation blocks previously issued tokens and new issuance. A verification outage fails closed. Authorized reads record a service actor without attributing the call to a staff UUID. Public staff authentication and Scheduling APIs still use their separate staff tokens and current grants. Gateway has no routes for issuance, status, or lookup.
+
+**Scope.** The workload Compose overlay provisions the Treatment client certificate as a read-only secret, separate from server keys and staff signing material. No Treatment route invokes it in this milestone. Staff identity, the existing Patient validation, and the fail-closed occurrence-linking guard remain in the Treatment flow. Patient-level ABAC and linked-start validation are still pending. Appointment outcomes remain Scheduling-owned.
+
+**Local verification.** On Windows, `mvn -B -ntp -f microservices/pom.xml verify` passed 30 tests with zero failures, errors or skips. Five new tests verify exact workload claims, staff and other workload denial, invalid signature, invalid audiences and scopes, expiry, and missing or invalid certificate binding claims. Both Vite builds and frontend typecheck passed. The nine original FastAPI tests passed on disposable SQLite in 24.09 seconds with one Starlette deprecation warning. The Python, shell syntax and public-release checks passed. The Linux workflow runs the live certificate, token and revocation scenarios after the existing regressions.
+
 ## Treatment → Scheduling reference checkpoint, 22 December 2026
 
 **Implemented.** Treatment Flyway V4 adds a nullable `schedule_occurrence_id` UUID and a partial unique index on populated references. The migration retains existing rows and stores the reference only on actual treatment sheets. There is no cross-service foreign key. Existing unlinked drafts keep their prior JSON shape and behavior. A staff create or update that supplies a reference, or a start of an already-linked draft, fails closed with `503` while authenticated verification is unavailable.
