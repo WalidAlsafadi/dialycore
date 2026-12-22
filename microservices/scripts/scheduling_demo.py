@@ -21,12 +21,12 @@ OCCURRENCES = GATEWAY + "/api/schedule-occurrences"
 EXCEPTIONS = GATEWAY + "/api/schedule-exceptions"
 
 
-def compose(*args):
+def compose(*args, stdin_text=None):
     return subprocess.check_output([
         "docker", "compose", "-f", str(ROOT / "compose.yml"), "-f", str(ROOT / "compose.staff.yml"),
         "-f", str(ROOT / "compose.orders.yml"), "-f", str(ROOT / "compose.scheduling.yml"),
         "-p", os.getenv("ORDERS_COMPOSE_PROJECT", "dialycore-staff"), *args,
-    ], text=True).strip()
+    ], text=True, input=stdin_text).strip()
 
 
 def sql(service, db, statement):
@@ -168,9 +168,12 @@ def verify_internal(nurse, physician, occurrence, patient):
     call(OCCURRENCES + f"/{occurrence}", token=physician, expected=403)
 
     def direct(token):
-        headers = ["-H", "Authorization: Bearer " + token] if token else []
-        body, status = compose("exec", "-T", "scheduling-service", "curl", "-sS", "-w", "\n%{http_code}",
-                               *headers, "http://127.0.0.1:8085" + internal).rsplit("\n", 1)
+        headers = f"Authorization: Bearer {token}\n" if token else ""
+        output = compose("exec", "-T", "scheduling-service", "curl", "-sS", "-H", "@-",
+                         "-w", "\nHTTP_STATUS=%{http_code}", "http://127.0.0.1:8085" + internal,
+                         stdin_text=headers)
+        body, marker, status = output.rpartition("HTTP_STATUS=")
+        check(marker and status.isdecimal(), "Direct occurrence lookup did not provide an HTTP status")
         return body, status
 
     check(direct(None)[1] == "401" and direct(nurse)[1] == "403", "Internal authorization was bypassed")
