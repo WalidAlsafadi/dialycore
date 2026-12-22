@@ -10,7 +10,13 @@ The opt-in Orders Compose overlay activates verified linking on Treatment start.
 
 **Medication increment.** The Orders database now has Medication → Variant → Medication Order and a separate substitution table. The API provides search, authorization-gated catalog submission and activation, physician prescriptions with mandatory active variant, historical product snapshots, independent dosage fields, new courses, early stops, and physician-authorized substitution links. Substitution records the approval without automatically changing either course. Live checking uses designated fixture grants in disposable CI data.
 
+**Local verification on Windows.** At `a0ddc69`, `mvn -B -ntp -f microservices/pom.xml verify` passed 15 tests with zero failures or errors. Frontend typecheck, the default Vite build, Python syntax checks for both Orders demos, CI shell syntax validation, `git diff --check`, and `python -B scripts/public_release_check.py` passed. The legacy FastAPI suite against disposable SQLite passed nine tests in 34.22 seconds and emitted one Starlette deprecation warning. A disposable native PostgreSQL 16 SQL probe preserved a pre-existing Patient row and Treatment planned session, kept old Patient eligibility unset, and applied ACTIVE to a new Patient row. Linux Actions provides the full Compose evidence.
+
+**Live verification on Linux.** At `a0ddc69`, GitHub Actions passed 15 Maven tests, the seven-container academic fallback (`demo.py`), and the authenticated staff REST/SQL demo, staff frontend typecheck and build, and Chrome workflow through Gateway. With the Orders overlay enabled, `orders_demo.py` passed the prescription history, role, idempotency, per-nurse acknowledgment, PostgreSQL ownership, and Treatment snapshot checks. `medications_demo.py` passed the default-deny and designated-actor catalog checks, separate strengths and dose, active required variant and PostgreSQL foreign key, new course, substitution, early stop, historical snapshot, and local outbox checks. [Linux checkpoint run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51018272626) · [Job log](https://github.com/WalidAlsafadi/dialycore/actions/runs/51018272626/job/157511476798)
+
 **Decisions still open.** No default role receives catalog approval or submission. Confirm the designated catalog actors and approved course-state wire codes before general rollout. Course completion and automatic lifecycle effects of a substitution require a policy decision. Treatment administration, Scheduling linkage, Vascular Access prerequisites, authorized emergency starts, patient-scope authorization beyond the synthetic unit, and central audit delivery remain open. The [demo guide](../microservices/README.md#optional-clinical-orders-checkpoint) distinguishes approved workflows from proposed route names and wire codes.
+
+**Next implementation.** Build the approved Scheduling occurrence model and its protected reference lookup while retaining the academic fallback. Use that dependency for the next Treatment integration, including required access verification. Resolve the catalog designation and course policy before staff-facing Orders controls are enabled.
 
 ## Extended Phase 3 checkpoint, 21 December 2026
 
@@ -34,7 +40,7 @@ The [follow-up run](https://github.com/WalidAlsafadi/dialycore/actions/runs/5076
 
 The final runtime checkpoint [`0950c22`](https://github.com/WalidAlsafadi/dialycore/commit/0950c226efc7634da006b380bfd0cf448d2aa6b0) passed 13 Maven tests, frontend typecheck, both Vite builds, and the public-release scan. [Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/50769490876) ran both Compose stacks and passed P0, the authenticated REST and PostgreSQL checks, and the Chrome workflow against Gateway. A separate local Chrome smoke check used synthetic API stubs and did not exercise the Gateway.
 
-**Next milestone.** Give Orders its own database and implement the draft, issued and acknowledged prescription versions. Apply the existing physician and nurse permission boundaries before linking Treatment to an immutable prescription version. Then add Scheduling occurrence references for performed sessions and protected central audit ingestion/search for the existing local outboxes.
+The later Clinical Orders checkpoint above records prescription versioning and Treatment linkage. Scheduling occurrence references and protected central audit ingestion and search remain planned.
 
 ## Academic fallback checkpoint
 
