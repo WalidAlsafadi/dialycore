@@ -44,3 +44,4 @@ compose=(docker compose -f microservices/compose.yml -f microservices/compose.st
     -f microservices/compose.orders.yml -p "$ORDERS_COMPOSE_PROJECT")
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/orders_demo.py
+python3 -B microservices/scripts/medications_demo.py

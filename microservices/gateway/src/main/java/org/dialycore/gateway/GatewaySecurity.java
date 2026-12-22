@@ -40,7 +40,9 @@ class GatewaySecurity {
                         .pathMatchers("/api/patients", "/api/patients/**",
                                 "/api/dialysis-sessions", "/api/dialysis-sessions/**",
                                 "/api/treatment-sheets", "/api/treatment-sheets/**",
-                                "/api/prescriptions", "/api/prescriptions/**").authenticated()
+                                "/api/prescriptions", "/api/prescriptions/**",
+                                "/api/medications", "/api/medications/**",
+                                "/api/medication-orders", "/api/medication-orders/**").authenticated()
                         .anyExchange().permitAll())
                 .build();
     }

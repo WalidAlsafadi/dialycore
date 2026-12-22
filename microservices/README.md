@@ -95,7 +95,21 @@ docker compose @files down
 - `GET /api/prescriptions?patientId={id}`, `GET /api/prescriptions/{versionId}`, and `POST /api/prescriptions/{versionId}/discontinue` are **proposed route names** for the approved history, read and discontinuation behaviors. Orders owns the records and uses local transactional outbox events. The internal version lookup stays off Gateway.
 - In the Orders overlay, Treatment requires a UUID `Idempotency-Key` on draft creation. A start requires an active patient and an issued version acknowledged by the calling nurse. Include `prescriptionVersionId` on the update to IN_PROGRESS. Treatment retains the version and approved settings locally. The earlier staff Compose profile still supports its existing browser workflow.
 
-The Orders overlay currently has API demonstration coverage. Medication catalog and course workflows, the staff browser Orders controls, Scheduling and Vascular Access source validation, authorized emergency exceptions, and central outbox delivery remain separate work. Existing Patient records with no lifecycle status remain unclassified and are ineligible in the Orders overlay until their status is established. New registrations default to ACTIVE.
+The Orders overlay currently has API demonstration coverage. Staff browser Orders controls, Scheduling and Vascular Access source validation, authorized emergency exceptions, and central outbox delivery remain separate work. Existing Patient records with no lifecycle status remain unclassified and are ineligible in the Orders overlay until their status is established. New registrations default to ACTIVE.
+
+The same Orders service owns the medication catalog and patient medication courses. Use `GET /api/medications/variants?search=...` to search by medication name, strength and formulation. Select the returned variant UUID programmatically. Product strength, prescribed dose, and optional units per dose are stored separately. Creating a course requires an active catalog variant and a UUID idempotency key. Ordered medications and actual administrations have separate ownership.
+
+| Flow | Gateway API |
+|---|---|
+| Search approved catalog and variants | `GET /api/medications`, `GET /api/medications/variants` |
+| Submit a medication or variant for catalog approval | `POST /api/medications`, `POST /api/medications/{id}/variants` |
+| Activate or deactivate catalog entries | `POST /api/medications/{id}/activation`, `POST /api/medications/variants/{id}/activation` |
+| Create a course and retain history | `POST /api/medication-orders`, `GET /api/medication-orders?patientId={id}`, `GET /api/medication-orders/{id}` |
+| End a course early or record an authorized replacement | `POST /api/medication-orders/{id}/discontinue`, `POST /api/medication-orders/{id}/substitutions` and `GET /api/medication-orders/{id}/substitutions` |
+
+The routes beyond the named contract examples and the displayed medication course codes `PRESCRIBED` and `DISCONTINUED` are **proposed API encodings** of the approved behaviors. Course completion and any automatic effect of a substitution on the original course await a policy decision. The substitution stores both order references, reason, and physician without changing either course. A physician can explicitly stop an order with a reason.
+
+Catalog submission and approval require separate proposed authorities, `orders.catalog.submit` and `orders.catalog.approve`. Synthetic roles receive neither by default. The Linux medication test assigns them only to designated actors in disposable CI Identity data. The deployment owner still needs to approve catalog authority assignments. No catalog approval or hospital policy is inferred from the staff role.
 
 ### Academic fallback topology
 

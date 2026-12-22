@@ -48,8 +48,19 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/prescriptions", "/api/prescriptions/*", "/internal/prescriptions/*")
                         .hasAuthority("orders.read")
+                        .requestMatchers(HttpMethod.GET, "/api/medications", "/api/medications/variants")
+                        .hasAnyAuthority("orders.read", "orders.catalog.submit", "orders.catalog.approve")
+                        .requestMatchers(HttpMethod.GET, "/api/medication-orders", "/api/medication-orders/*",
+                                "/api/medication-orders/*/substitutions")
+                        .hasAuthority("orders.read")
+                        .requestMatchers(HttpMethod.POST, "/api/medications", "/api/medications/*/variants")
+                        .hasAuthority("orders.catalog.submit")
+                        .requestMatchers(HttpMethod.POST, "/api/medications/*/activation",
+                                "/api/medications/variants/*/activation").hasAuthority("orders.catalog.approve")
                         .requestMatchers(HttpMethod.POST, "/api/prescriptions", "/api/prescriptions/*/issue",
-                                "/api/prescriptions/*/discontinue").access(AuthorizationManagers.allOf(
+                                "/api/prescriptions/*/discontinue", "/api/medication-orders",
+                                "/api/medication-orders/*/discontinue", "/api/medication-orders/*/substitutions")
+                                .access(AuthorizationManagers.allOf(
                                 AuthorityAuthorizationManager.hasRole("PHYSICIAN"),
                                 AuthorityAuthorizationManager.hasAuthority("orders.issue")))
                         .requestMatchers(HttpMethod.POST, "/api/prescriptions/*/acknowledgments").access(

@@ -24,3 +24,7 @@ spring:
               uri: lb://orders-service
               predicates:
                 - Path=/api/prescriptions,/api/prescriptions/**
+            - id: medications
+              uri: lb://orders-service
+              predicates:
+                - Path=/api/medications,/api/medications/**,/api/medication-orders,/api/medication-orders/**

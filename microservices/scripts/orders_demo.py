@@ -7,7 +7,7 @@ from time import monotonic, sleep
 from urllib.error import URLError
 from uuid import UUID, uuid4
 
-from staff_demo import GATEWAY, PATIENTS, ROOT, SHEETS, call, check, login
+from staff_demo import GATEWAY, IDENTITY, PATIENTS, ROOT, SHEETS, call, check, login
 
 
 ORDERS = GATEWAY + "/api/prescriptions"
@@ -66,6 +66,25 @@ def verify_storage(first, second, session, physician, nurse):
     check(treatment == f"{second}|71.5|t|t", "Treatment did not retain its independent prescription snapshot")
 
 
+def verify_personal_acknowledgment(url, start):
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    # A disposable test-only second nurse has the same role and a different staff UUID.
+    sql("identity-db", "dialycore_identity", f"""
+        WITH added AS (
+            INSERT INTO staff_accounts (staff_id, username, password_hash, display_name)
+            SELECT '{uuid4()}', 'demo-second-nurse', password_hash, 'Demo Second Nurse'
+            FROM staff_accounts WHERE username = 'demo-nurse' ON CONFLICT (username) DO NOTHING
+            RETURNING staff_id
+        )
+        INSERT INTO staff_account_roles (staff_id, role_code) SELECT staff_id, 'NURSE' FROM added
+        """)
+    second_nurse = call(IDENTITY + "/login", body={
+        "username": "demo-second-nurse", "password": os.environ["DEMO_NURSE_PASSWORD"], "deviceLabel": "Orders CI",
+    })["accessToken"]
+    call(url, body=start, token=second_nurse, method="PUT", expected=422)
+
+
 def main():
     nurse_session = login("NURSE")
     physician_session = login("PHYSICIAN")
@@ -120,6 +139,7 @@ def main():
     for version in (None, str(first), str(second)):
         call(url, body={**start, "prescriptionVersionId": version}, token=nurse, method="PUT", expected=422)
     call(second_url + "/acknowledgments", body={}, token=nurse)
+    verify_personal_acknowledgment(url, {**start, "prescriptionVersionId": str(second)})
     wrong_patient_sheet = UUID(call(SHEETS, body={"patientId": str(other)}, key=uuid4(),
                                     token=nurse, expected=201)["sessionId"])
     call(SHEETS + f"/{wrong_patient_sheet}", body={**start, "prescriptionVersionId": str(second)},
