@@ -222,17 +222,17 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Files changed:** demonstration tooling and new `demo_guard.py` and `integration_check.py`; Identity migration `V15`; Compose project/port parameters and restart policies; `phase3.yml`; README and documentation.
 
-**Commands and tests:** Python tooling tests 23 passed. Frontend typecheck and build passed. `npm audit` 0 vulnerabilities. Compose configuration validated. Release check passed.
+**Commands and tests:** Maven `verify` in `maven:3.9.11-eclipse-temurin-21`: BUILD SUCCESS, 70 tests, 0 failures. Identity and Patient migrations plus the guard, grant, DENY, revoke and audit SQL passed against a throwaway PostgreSQL 16 container. Python tooling tests 23 passed. Frontend typecheck and build passed. `npm audit` 0 vulnerabilities. Compose configuration validated. Release check passed.
 
 **Results:** `integration_check.py` not yet run, so the new guard, grant, session, outage and idempotency paths are unproven against a real stack.
 
-**Evidence type:** Local static and unit checks only.
+**Evidence type:** Local build, unit tests and a single-database SQL check. No full-stack run.
 
 **Container, database, or synthetic-data impact:** None on the `dialycore` or `dialycore-phase3` projects.
 
 **Known issues or limitations:** An existing deployment must be rebuilt and marked with `demo_guard.py mark --local-demo` before demonstration grants or seeding work again.
 
-**Next exact action:** Confirm the Maven result, then run the isolated integration check (needs about 4 GB of free Docker memory, or CI after a push).
+**Next exact action:** Run `integration_check.py` against an isolated project (about 4 GB of free Docker memory), or push and open a PR so CI runs it. Fix what it finds, then rehearse [DEMONSTRATION.md](DEMONSTRATION.md). Remaining checklist items: R1 to R7, T1, T2, M2.
 
 **Approval required:** Push of this branch; stopping `dialycore-phase3` if the isolated check runs locally.
 
