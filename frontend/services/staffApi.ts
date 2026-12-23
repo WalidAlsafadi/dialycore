@@ -15,6 +15,7 @@ const statusMessages: Record<number, string> = {
   404: "The record was not found.",
   409: "The record changed or cannot make this transition. Reload it and review before retrying.",
   422: "A clinical prerequisite was not met, so nothing was saved.",
+  500: "A service failed to answer. Nothing was confirmed; reload to check before retrying.",
   502: "The DialyCore gateway could not be reached. Reload to check whether the change was saved.",
   503: "A required service is unavailable. Nothing was confirmed; try again.",
   504: "A service did not answer in time. Reload to check whether the change was saved.",

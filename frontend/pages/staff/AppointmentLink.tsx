@@ -108,7 +108,7 @@ export function AppointmentLink({ api, staff, sheet, busy, onLink }: {
           This appointment is no longer scheduled, so this sheet cannot be started against it, and the link cannot be
           changed. Create a new treatment sheet.
         </p>}
-        {!started && <p className="text-sm">Attendance is recorded automatically when the treatment starts.</p>}
+        {!started && linked?.status === "SCHEDULED" && <p className="text-sm">Attendance is recorded automatically when the treatment starts.</p>}
         {started && delivery === null && <p role="status" className="text-sm">No attendance delivery is recorded.</p>}
         {started && delivery && <div role="status"
           className={`rounded-lg border p-3 text-sm ${deliveryLabels[delivery.status]?.style ?? ""}`}>

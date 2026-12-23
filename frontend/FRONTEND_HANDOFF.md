@@ -143,6 +143,53 @@ permission was revoked, stopped Laboratory and Scheduling (UNAVAILABLE), stopped
 a phone-width layout, and PDFs printed by headless Edge. Not tested: other browsers' print output, a printer,
 401 expiry on these screens, more than two pages.
 
+## Clinical workflows (branch `feature/frontend-clinical-workflows`)
+
+| Area | Where | APIs | Permissions |
+|---|---|---|---|
+| Status and history | Clinical record (`#/clinical`) | `GET/PATCH /api/patients/{id}/status`, `GET .../status-history` | `patient.lifecycle.read`, `.write` |
+| Allergies | same | `GET/POST .../allergies`, `GET/PATCH .../allergy-status` | `patient.clinical.read`, `.write` |
+| Conditions, surgery, emergency contact | same | `.../medical-conditions[/{id}]`, `.../surgery-history`, `.../emergency-contact` | `patient.clinical.read`, `.write` |
+| Vascular access | same | `GET/POST /api/vascular-accesses`, `PUT .../{id}/end`, `PUT .../{id}/primary` | `treatment.access.read`, `.approve` (register), `.manage` |
+| Complications, interventions | Open treatment sheet under Patients | `GET/POST /api/treatment-sheets/{id}/complications`, `.../interventions` | `treatment.session-events.read`, `.record` |
+| Appointment link | Draft sheet | `PUT /api/treatment-sheets/{id}` with `scheduleOccurrenceId`, `GET /api/schedule-occurrences` | `treatment.write`, `scheduling.read` |
+| Attendance delivery | Linked sheet | `GET /api/treatment-sheets/{id}/attendance-delivery` | `treatment.read` |
+| Sign-in sessions | Staff name in the header (`#/account`) | `GET /api/identity/sessions`, `POST .../{id}/revoke` | any signed-in account |
+
+**Rules the screens follow**
+- UNKNOWN, NO_KNOWN_ALLERGIES and KNOWN_ALLERGIES are worded differently; UNKNOWN never reads as none.
+- No reactivation or death reversal is offered. Status, access end and primary changes, allergy declarations,
+  appointment linking and session revocation ask for confirmation.
+- The frontend never marks an appointment Attended; treatment start does, and the delivery state
+  (PENDING, DELIVERED, CONFLICT, FAILED) is shown as returned. Delivery is polled for a minute, then on request.
+- Events accept no entry on a draft or signed sheet. Recording one refreshes the sheet's revision without
+  discarding unsaved measurement input.
+
+**Not available from the backend:** editing or removing allergies, surgeries, events or accesses; correcting an
+access end date; late entries after signing; changing or removing an appointment link; retrying a FAILED
+delivery; clearing recorded allergies; a staff directory (other staff show as a short ID).
+
+**Remaining UI limitations:** a sheet cannot yet select a vascular access for the treatment
+(`vascularAccessId`, `treatment.access.use`); lists load 100 rows at a time; event times are entered to the minute.
+
+**Verification (Docker Desktop, 2026-12-23)**
+- `npm ci`, typecheck, default build, staff build and the production image build.
+- Against the real backend at `eff22b8`, in an isolated Compose project with its own volumes (not the shared
+  `localhost:3000` deployment), with synthetic records and test-only permission rows and workload certificate
+  registration in that project's Identity database:
+  - Browser: every write above; the three allergy states; an inactive patient; physician read-only view;
+    register, primary conflict, replace and end access; events and signing; link, start, delivery PENDING then
+    DELIVERED after retries; a cancelled linked appointment refusing to start; session revocation, including the
+    browser's own session revoked elsewhere; one service stopped; phone width.
+  - API through Nginx: foreign-patient appointment (422), appointment on a second draft (409), Monday stays MISSED
+    after Wednesday is attended and after an explicit reschedule, events on a signed sheet (409), another sheet's
+    complication (422), repeated idempotency key, three concurrent primary changes leaving one, physician and
+    administrator denial, revoked session refused (401).
+- Not tested: CONFLICT and FAILED delivery states (the screen text is untested), duplicate delivery at the
+  workload protocol level, a second browser. No mocked responses were used.
+- The shared deployment assigns none of the lifecycle, clinical, access or session-event permissions, so those
+  screens stay hidden or refused there until they are granted.
+
 ## Backend gaps (no backend code changed)
 
 | Gap | Effect in the UI |
@@ -155,4 +202,4 @@ a phone-width layout, and PDFs printed by headless Edge. Not tested: other brows
 
 ## Not covered by the UI
 
-Linking a treatment sheet to an appointment (needs the workload TLS overlay), attendance delivery status, patient lifecycle and clinical history, vascular access, session events and audit. Lists show up to 100 entries (appointments can load more).
+Audit queries, prescription deviations and amendments have no screen. See the limitations in the sections above.

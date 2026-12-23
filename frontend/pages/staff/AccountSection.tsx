@@ -37,7 +37,7 @@ export default function AccountSection({ api, staff }: StaffSectionProps) {
   return <>
     <h1 className="text-xl font-semibold">Account security</h1>
     <Card title="Active sign-in sessions"
-      note="A revoked session can no longer renew itself. Access it already holds may keep working for a few minutes.">
+      note="A revoked session is refused and has to sign in again.">
       <TaskStatus task={task} />
       {active?.length === 0 && <p role="status" className="text-sm">No active sessions were returned.</p>}
       <ul className="divide-y text-sm">
