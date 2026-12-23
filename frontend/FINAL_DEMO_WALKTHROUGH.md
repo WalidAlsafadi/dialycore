@@ -41,7 +41,7 @@ Accounts are `demo-nurse`, `demo-physician` and `demo-admin`. Passwords are in t
 
 - Scheduling, laboratory and catalog grants: `full_stack.py start --demo-permissions`.
 - Clinical record, vascular access and event grants: `microservices/scripts/final_demo_rbac.py --apply
-  --local-demo`. On 2026-12-23 that script was on `feature/final-demo-rbac`, not yet merged.
+  --local-demo`. See [run order](../docs/DEMO_DATA_AND_RBAC.md#run-order).
 - Reporting is **not** granted by default: `final_demo_rbac.py --apply --local-demo --reporting`, or
   `full_stack.py start --demo-reporting`. Without it, the Reporting menu is absent; skip part 7.
 

@@ -1,9 +1,16 @@
 # DialyCore repository structure
 
-The repository separates the API, web client, technical documentation, infrastructure helpers, and release tooling.
+The repository holds the microservices system (the academic submission), the shared React client, and the earlier
+FastAPI application.
 
 ```text
-backend/
+microservices/
+  *-service/               Spring Boot services, each with its own Flyway migrations
+  gateway/ config-server/ discovery-server/
+  staff-security/          Shared JWT and permission enforcement
+  compose*.yml             Overlays combined by the unified deployment
+  scripts/                 Startup, demonstration data and verification tooling
+backend/                   Earlier FastAPI application
   app/api/                 FastAPI routers
   app/core/                Authentication and security helpers
   app/db/models.py         SQLAlchemy relational source of truth
