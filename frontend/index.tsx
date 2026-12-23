@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
 import './index.css';
 
+// The staff build must not contain the FastAPI pages or their stored token, so the unused import is compiled out.
+const App = import.meta.env.MODE === "staff" ? null : React.lazy(() => import('./App'));
 const StaffWorkflow = React.lazy(() => import('./pages/StaffWorkflow'));
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -12,10 +13,8 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    {import.meta.env.MODE === "staff" ? (
-      <React.Suspense fallback={<p role="status">Loading DialyCore…</p>}>
-        <StaffWorkflow />
-      </React.Suspense>
-    ) : <App />}
+    <React.Suspense fallback={<p role="status">Loading DialyCore…</p>}>
+      {App ? <App /> : <StaffWorkflow />}
+    </React.Suspense>
   </React.StrictMode>
 );
