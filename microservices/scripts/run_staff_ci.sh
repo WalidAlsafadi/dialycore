@@ -62,3 +62,8 @@ python3 -B microservices/scripts/audit_check.py --enroll
 compose+=( -f microservices/compose.audit.yml )
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/audit_check.py
+
+export LAB_DB_PASSWORD="$(openssl rand -hex 24)"
+compose+=( -f microservices/compose.laboratory.yml )
+"${compose[@]}" up --build --wait --wait-timeout 240
+python3 -B microservices/scripts/laboratory_check.py

@@ -1,0 +1,10 @@
+server:
+  port: 8087
+dialycore:
+  staff:
+    enabled: true
+spring:
+  datasource:
+    url: ${LAB_DB_URL:jdbc:postgresql://127.0.0.1:5547/dialycore_laboratory}
+    username: ${LAB_DB_USER:dialycore_laboratory}
+    password: ${LAB_DB_PASSWORD}

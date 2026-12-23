@@ -23,6 +23,7 @@
         <module>orders-service</module>
         <module>scheduling-service</module>
         <module>audit-service</module>
+        <module>laboratory-service</module>
     </modules>
     <properties>
         <java.version>21</java.version>
