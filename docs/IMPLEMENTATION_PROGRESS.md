@@ -6,7 +6,9 @@
 
 **Limits.** Machine-capacity utilization lacks reliable historical staffed-capacity and machine-use data. Infection counts lack an approved recorded classification. Both are explicitly unavailable. No clinical rates or adequacy values are inferred. Unit reads require an unassigned Reporting grant and retain distinct owner grants. Both generation and print preparation require durable Central Audit acknowledgment.
 
-**Local verification.** The full Maven reactor passed 70 tests, nine legacy FastAPI tests passed in 39.07 seconds with one existing deprecation warning, and frontend typecheck and both builds passed. Compiled owner summaries against independent disposable PostgreSQL databases passed inclusive and exclusive month boundary checks, appointment status counts, unsigned staff sheet counts and distinct affected sessions. Linux CI runs the full deployment and verifies audited report generation through Gateway.
+**Local verification.** The full Maven reactor passed 70 tests, nine legacy FastAPI tests passed in 39.07 seconds with one existing deprecation warning, and frontend typecheck and both builds passed. Compiled owner summaries against independent disposable PostgreSQL databases passed inclusive and exclusive month boundary checks, appointment status counts, unsigned staff sheet counts and distinct affected sessions.
+
+**Verified Linux checkpoint.** At `818d4a0`, Linux CI passed the 70-test reactor, academic fallback Compose demo, complete authenticated staff Compose regressions through Culture and patient Reporting, and monthly Reporting through Gateway. The monthly scenario verified authentication and permission denial, a private owner endpoint hidden from Gateway, month boundaries, missed appointments, completed and unsigned treatments, null metrics during a Scheduling outage and durable print-request audit acknowledgment. [Linux CI run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51297405605) · [Job log](https://github.com/WalidAlsafadi/dialycore/actions/runs/51297405605/job/158463521403)
 
 ## Patient longitudinal Reporting
 
