@@ -1,0 +1,95 @@
+.print-refusal {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html:has(.reporting-root),
+  html:has(.reporting-root) body,
+  html:has(.reporting-root) #root {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  body:has(.reporting-root) header,
+  body:has(.reporting-root) button,
+  body:has(.reporting-root) .no-print,
+  body:has(.reporting-root) [role="alert"],
+  body:has(.reporting-root) .recharts-tooltip-wrapper {
+    display: none !important;
+  }
+
+  body:has(.reporting-root) #root > div,
+  body:has(.reporting-root) main {
+    display: block;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .reporting-root:not(.is-prepared) .report-document {
+    display: none;
+  }
+
+  .reporting-root:not(.is-prepared) .print-refusal {
+    display: block;
+  }
+
+  .report-document {
+    display: block;
+    font-size: 10pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .report-document > * {
+    margin-bottom: 5mm;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .report-document .overflow-x-auto {
+    overflow: visible;
+  }
+
+  .report-document table {
+    font-size: 8.5pt;
+  }
+
+  .report-document thead {
+    display: table-header-group;
+  }
+
+  /* A section that fits on one page is not split, so its heading stays with its table. */
+  .report-document > section,
+  .report-document tr,
+  .report-document .report-figure {
+    break-inside: avoid;
+  }
+
+  /* The charts and measurement table run longer than the space left after the history: let them flow. */
+  .report-document > section[aria-label="Weights, blood pressure and treatment notes"] {
+    break-inside: auto;
+  }
+
+  .report-document h1,
+  .report-document h2,
+  .report-document figcaption {
+    break-after: avoid;
+  }
+
+  .report-document h1 {
+    font-size: 16pt;
+    line-height: 1.3;
+  }
+
+  .report-document h2 {
+    font-size: 12pt;
+    line-height: 1.3;
+  }
+}

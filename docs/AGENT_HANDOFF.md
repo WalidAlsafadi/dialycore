@@ -1,0 +1,198 @@
+# DialyCore — Shared Agent Handoff
+
+**Last verified:** 23 December 2026 (UTC+02:00)  
+**Repository:** `WalidAlsafadi/dialycore`  
+**Current integration branch:** `feature/full-compose-integration`  
+**Target deadline:** 26 December 2026
+
+This is the shared working handoff for ChatGPT, Claude, Codex, and the project owner. Read it before making changes. Update it whenever a milestone is completed, a blocker is found, or an agent is stopping because of a usage limit.
+
+## 1. Rules for using this handoff
+
+- Treat repository state, commit hashes, and GitHub Actions as authoritative. Chat summaries may be stale.
+- Before editing, fetch the latest remote refs and verify the branch and commit.
+- Keep updates factual. Distinguish local tests, CI tests, real deployment tests, and mocked tests.
+- Never put passwords, tokens, private keys, `stack.env` values, or real patient information in this file or in committed logs.
+- Use synthetic demonstration data only.
+- Do not change clinical rules, permissions, or architecture assumptions without explicit approval.
+- Do not merge project work into `main` unless Walid explicitly authorizes it.
+
+## 2. Verified repository state
+
+### Frontend/security milestone — Claude
+
+- Source branch: `feature/frontend-clinical-workflows`
+- Final frontend commit: `f8a85c0`
+- Pull request: [#4 — Final React staff frontend](https://github.com/WalidAlsafadi/dialycore/pull/4)
+- Merged into `feature/full-compose-integration` on 23 December 2026.
+- Merge commit: `7d99fd0`
+- The merge did **not** target `main`.
+- GitHub Actions:
+  - Frontend PR Phase 3 run #35: successful.
+  - Integration push Phase 3 run #36: successful.
+  - [Run #36](https://github.com/WalidAlsafadi/dialycore/actions/runs/51406771405)
+
+The frontend milestone includes patient clinical records, vascular access, treatment events, appointment linking and attendance, account session management, Reporting, dependency fixes, Nginx search-log privacy, Content-Security-Policy, fail-closed sign-out, and removal of the legacy FastAPI app from the production staff image.
+
+Accepted frontend limitations: no idle timeout and no TLS inside the container. Do not describe these as implemented.
+
+### Final demo RBAC milestone — Codex
+
+- Branch: `feature/final-demo-rbac`
+- Latest commit at verification: `d3395dc`
+- Main change: local synthetic-demo account-level permission provisioning and verification.
+- GitHub Actions Phase 3 run #34: successful, including Spring tests, demo tooling checks, Compose integration, and opt-in staff/security checks.
+- [Run #34](https://github.com/WalidAlsafadi/dialycore/actions/runs/51387762684)
+
+Codex reported that the shared local demo received 14 audited account overrides: six for the nurse and eight for the physician. A repeat inserted zero. The administrator retained Identity-only permission. No role definitions, production defaults, credentials, or workload material were changed.
+
+The shared deployment checks covered clinical records, allergy states, inactive-patient history, vascular access, treatment events, appointment linking, attendance delivery, permission denials, and workload certificate boundaries. Reporting grants used for testing were temporary and were removed afterward. Reporting remains opt-in.
+
+**Integration is still pending.** At the comparison against integration commit `7d99fd0`, the RBAC branch had diverged: two commits ahead and 17 behind, with common ancestor `a9a2e51`. No RBAC pull request existed at that check. Re-fetch and compare before acting because this handoff file itself advances the integration branch.
+
+## 3. Current implementation and architecture
+
+DialyCore is the approved hemodialysis records and treatment workflow project for ASE (ICTS 6302).
+
+The target implementation is Java/Spring Boot microservices deployed with Docker Compose:
+- React staff frontend served by Nginx.
+- Browser requests use relative `/api` routes through Nginx and Spring Cloud Gateway.
+- Discovery/registry and centralized configuration are part of the platform.
+- Services own their PostgreSQL databases.
+- Inter-service communication uses the approved service APIs.
+- The old FastAPI application is a legacy/reference path, not the production staff frontend.
+
+Clinical and security rules:
+- Preserve clinical history; use deactivate/archive rather than hard deletion.
+- Keep clinical, administrative, and technical auditability.
+- Do not invent endpoints, fields, status values, permissions, or unsupported clinical interpretations.
+- Backend authorization remains authoritative; frontend permission checks only control visibility.
+- Patient-specific ABAC is not implemented.
+- Synthetic data only; this is an academic demonstration, not a clinically validated production system.
+
+## 4. Immediate execution plan
+
+### Step 1 — Integrate Codex's RBAC work
+
+**Owner: Codex. Reviewer: ChatGPT.**
+
+1. Fetch the latest `origin/feature/full-compose-integration` (including this handoff-file commit).
+2. Rebase or otherwise synchronize `feature/final-demo-rbac` onto that latest integration branch. Preserve both RBAC commits and all eight changed files.
+3. Resolve conflicts carefully, especially in `.github/workflows/phase3.yml` and `docs/IMPLEMENTATION_PROGRESS.md`. Do not discard the frontend merge or integration work.
+4. Re-run the relevant Python demo tests, RBAC dry-run, Maven/Compose workflow, and staff/security checks.
+5. Push the synchronized branch and open a PR targeting `feature/full-compose-integration`, **not** `main`.
+6. Do not merge until the PR diff and CI results have been reviewed.
+
+Do not rerun the shared-data fixture check casually: it writes synthetic records to the shared deployment. Inspect its private journal/receipts and current state first. The script is designed to be replay-safe, but the operator must still verify the target deployment and expected data impact.
+
+### Step 2 — Verify integrated RBAC
+
+**Owner: Codex for fixes; ChatGPT for review.**
+
+After the RBAC PR is merged:
+- Confirm the expected effective permissions for nurse, physician, and administrator.
+- Confirm the administrator remains Identity-only.
+- Confirm Reporting is still unassigned unless explicitly enabled.
+- Confirm the shared deployment and all required services remain healthy.
+- Record the final merge commit and CI run here.
+
+Use the commands and exact options documented in `docs/DEMO_DATA_AND_RBAC.md` after that file has been merged. Start with the documented dry-run. Do not enable Reporting by default.
+
+### Step 3 — Rebuild only the frontend
+
+**Owner: Claude.**
+
+The merged frontend is not automatically live at `http://localhost:3000`. Once the checkout contains the merged frontend and backend, and the unified project is already initialized, follow `frontend/FINAL_DEMO_WALKTHROUGH.md`.
+
+The documented frontend-only commands are:
+
+```powershell
+docker build -t dialycore-frontend:latest ./frontend
+python -B microservices/scripts/full_stack.py compose up -d --no-build --no-deps frontend
+curl.exe -sI http://127.0.0.1:3000/
+```
+
+The response headers should include `Content-Security-Policy`. Also verify `http://127.0.0.1:3000/healthz`.
+
+Do not rebuild or recreate the complete 19-container stack for a frontend-only change.
+
+### Step 4 — Real deployment regression and demo rehearsal
+
+**Owner: Claude. Reviewer: ChatGPT.**
+
+Run the final browser regression against the real integrated services, not only a stand-in API. Cover:
+- Authentication, sign-out, session revocation, and permission boundaries.
+- Patient registration, clinical history, allergy states, and inactive-patient history.
+- Vascular access registration, selection, primary access, and historical access.
+- Prescription issue/acknowledgment and treatment workflows.
+- Complications/interventions and signed-sheet restrictions.
+- Appointment linking, attendance delivery, cancellation, and rescheduling behavior.
+- Medication and laboratory workflows.
+- Reporting only if its separate opt-in grants are enabled.
+- Nginx security headers and absence of patient search terms in access logs.
+
+Claude's local browser regression previously passed against a stand-in API. The full A–G workflows were not repeated after the final frontend security changes. Do not present those older results as a final integrated regression.
+
+Use the synthetic accounts and records described in the walkthrough. Do not create uncontrolled records or use real patient data. Record every scenario as **passed**, **failed**, **not run**, or **mocked**.
+
+### Step 5 — Final submission readiness
+
+- Reconcile `docs/IMPLEMENTATION_PROGRESS.md`, `docs/DEMO_DATA_AND_RBAC.md`, `frontend/FRONTEND_HANDOFF.md`, and `frontend/FINAL_DEMO_WALKTHROUGH.md`.
+- Make sure the walkthrough matches the actual merged code and actual effective permissions.
+- List accepted limitations honestly.
+- Confirm final branch, commit, CI status, local deployment status, and reproducible start/demo instructions.
+- Prepare the final ASE submission package before 26 December 2026.
+
+## 5. Local environment and data-safety rules
+
+Last reported local snapshot (23 December 2026):
+- 19 DialyCore containers were healthy.
+- Seven persistent project volumes were in use.
+- The user reported approximately 8 GB free disk space.
+- Docker Desktop resource use was previously reported at approximately 3.28 GiB RAM in the integration snapshot.
+- Claude's approved cleanup removed about 2.3 GB of its temporary test images, test volumes, and temporary folder.
+
+Preserve the current `dialycore` and `dialycore-phase3` project data, all required named database volumes, the production frontend image tag, and shared build cache unless a specific cleanup is inspected and approved.
+
+**Never run these as general cleanup:**
+
+```powershell
+docker system prune -a --volumes
+docker volume prune
+docker compose down -v
+```
+
+Do not stop, remove, or recreate all project containers to rebuild the frontend. Prefer the frontend-only procedure above. Check free disk space before large installs or image builds.
+
+## 6. Agent responsibilities
+
+| Agent | Primary responsibility | Avoid |
+|---|---|---|
+| Claude | Main heavy-work agent for integrated implementation, browser regression, debugging, demo rehearsal, and final technical documentation. | Editing Codex's RBAC branch while Codex is synchronizing it; broad Docker cleanup or full-stack recreation. |
+| Codex | Own and synchronize the existing RBAC branch, resolve its integration conflicts, open the RBAC PR, and fix backend/CI issues in its assigned branch. | Uncoordinated frontend edits or changing production/default permissions. |
+| ChatGPT | Project coordination, architecture and requirements review, GitHub/CI verification, agent prompts, handoff maintenance, and final submission review. | Claiming local tests were run when only CI or mocked evidence exists. |
+| Walid | Approvals for merges, destructive operations, permanent grants, and changes to clinical/business rules. | — |
+
+To prioritize Claude's larger available usage allowance, assign substantial implementation and regression tasks to Claude after the RBAC branch has been synchronized. Keep Codex's current RBAC integration task narrow so two agents do not edit the same files simultaneously.
+
+## 7. Required update format
+
+Append a concise entry below whenever an agent completes a milestone, becomes blocked, or is about to stop.
+
+```markdown
+### Agent update — YYYY-MM-DD HH:MM (UTC+02:00)
+
+**Agent:** Claude / Codex / ChatGPT  
+**Task:**  
+**Branch and commit:**  
+**Files changed:**  
+**Commands and tests:**  
+**Results:** Passed / failed / not run  
+**Evidence type:** Real local deployment / GitHub CI / mocked  
+**Container, database, or synthetic-data impact:**  
+**Known issues or limitations:**  
+**Next exact action:**  
+**Approval required:** None / specify
+```
+
+Do not write vague updates such as "done" or "everything works." Include enough information for another agent to continue without reconstructing the previous chat.
