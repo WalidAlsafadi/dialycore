@@ -15,6 +15,7 @@ const statusMessages: Record<number, string> = {
   404: "The record was not found.",
   409: "The record changed or cannot make this transition. Reload it and review before retrying.",
   422: "A clinical prerequisite was not met, so nothing was saved.",
+  502: "The DialyCore gateway could not be reached. Reload to check whether the change was saved.",
   503: "A required service is unavailable. Nothing was confirmed; try again.",
   504: "A service did not answer in time. Reload to check whether the change was saved.",
 };
@@ -23,6 +24,15 @@ export class StaffApiError extends Error {
   constructor(public readonly status: number, detail = "") {
     super(detail || statusMessages[status] || "The request could not be completed.");
   }
+}
+
+/** A version 4 UUID. crypto.randomUUID exists only on HTTPS and localhost; getRandomValues works everywhere. */
+function newIdempotencyKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export class StaffApi {
@@ -75,7 +85,7 @@ export class StaffApi {
    */
   async create<T>(path: string, body: unknown, method = "POST"): Promise<T> {
     const submission = `${method} ${path} ${JSON.stringify(body)}`;
-    const key = this.pendingKeys.get(submission) ?? crypto.randomUUID();
+    const key = this.pendingKeys.get(submission) ?? newIdempotencyKey();
     this.pendingKeys.set(submission, key);
     try {
       const created = await this.request<T>(path, method, body, { "Idempotency-Key": key });

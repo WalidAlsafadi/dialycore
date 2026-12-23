@@ -54,7 +54,56 @@ other correction forms do.
 Not exercised: session expiry (401), a 403 from a service, idempotent retry after a lost response, catalog
 deactivation, linking a sheet to an appointment.
 
-Typecheck is weak: the project has no `@types/react`, so most JSX props are unchecked.
+`@types/react` and `@types/react-dom` are now development dependencies, so JSX and component props are checked.
+`strict` is not enabled in `tsconfig.json` (it never was). `tsc --noEmit --strict` reports 17 errors, all in the
+legacy `pages/PatientDetails.tsx`.
+
+## Production container
+
+Browser -> Nginx (this image) -> `gateway:8088` -> services. The browser only calls relative `/api` paths.
+
+| File | Purpose |
+|---|---|
+| `frontend/Dockerfile` | Node 22 build (`npm ci`, `--mode staff`, no source maps), then `nginx-unprivileged:1.30-alpine` |
+| `frontend/nginx.conf` | SPA fallback, `/api/` proxy, `/healthz` |
+| `frontend/.dockerignore` | Keeps `node_modules`, `dist` and `.env*` out of the build context |
+
+- **Container:** listens on **8080** as a non-root user. Health endpoint `/healthz`.
+- **Gateway:** service name `gateway`, port 8088, on a shared user-defined Docker network. Nginx resolves the name
+  per request through Docker DNS (`127.0.0.11`), so it needs Docker networking. It starts without the Gateway,
+  answers 502 while it is down and recovers when it is recreated.
+- **Proxy:** the path and query are unchanged, `Authorization` passes through, timeouts are 5 s to connect and
+  60 s to read or send, and requests are never retried. No CORS settings: the app and API share an origin.
+- **TLS:** none. Publish on loopback only, or terminate TLS in front; sign-in would otherwise travel in clear text.
+- **Development:** `npm run dev -- --mode staff` serves port 3000 and proxies `/api` to `127.0.0.1:8088` through
+  `vite.config.ts`. Production does not use that file's proxy.
+
+```sh
+docker build -t dialycore-frontend ./frontend
+docker run --rm dialycore-frontend nginx -t
+```
+
+Compose service (the backend owns the Compose files; context relative to `microservices/`):
+
+```yaml
+frontend:
+  build: { context: ../frontend, dockerfile: Dockerfile }
+  networks: [backplane]
+  depends_on: { gateway: { condition: service_healthy } }
+  ports: ["127.0.0.1:3000:8080"]
+```
+
+The staff build also emits the unused lazy chunks of the default FastAPI app, because `index.tsx` imports `App`
+statically.
+
+### Container verification (Docker Desktop, 2026-12-23)
+
+- `npm ci`, typecheck, default build, staff build and image build passed (93.5 MB image); `nginx -t` passed.
+- Without a Gateway: `/`, `/healthz` and a deep path return 200, a missing asset 404, `/api/` 502. No source maps.
+- Attached to the `dialycore-fe` network with this branch's backend: sign-in, patient registration, sheet create
+  and save, room, booking, attendance and investigation registration (GET, POST, PUT, PATCH); unauthenticated
+  request 401; Gateway stopped and then recreated.
+- Not tested: the backend's own Compose overlay running this image, or the backend commits newer than this branch.
 
 ## Backend gaps (no backend code changed)
 
