@@ -1,8 +1,9 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { CalendarDays, ClipboardList, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "../components/auth/BrandPanel";
 import { Button } from "../components/ui/button";
 import { StaffApi, type Staff } from "../services/staffApi";
+import LaboratorySection from "./staff/LaboratorySection";
 import MedicationsSection from "./staff/MedicationsSection";
 import PatientsSection from "./staff/PatientsSection";
 import PrescriptionsSection from "./staff/PrescriptionsSection";
@@ -25,6 +26,8 @@ const sections: Section[] = [
   { id: "medications", label: "Medications", icon: Pill,
     permissions: ["orders.read", "orders.catalog.submit", "orders.catalog.approve"], component: MedicationsSection },
   { id: "scheduling", label: "Scheduling", icon: CalendarDays, permissions: ["scheduling.read"], component: SchedulingSection },
+  { id: "laboratory", label: "Laboratory", icon: FlaskConical,
+    permissions: ["laboratory.read", "laboratory.serology.read", "laboratory.culture.read"], component: LaboratorySection },
 ];
 
 const currentHash = () => window.location.hash.replace(/^#\/?/, "");
