@@ -29,25 +29,32 @@ Permissions only hide controls. Services authorize every request. The client gra
 | Check | Result |
 |---|---|
 | `npm run typecheck`, default and staff builds (Windows) | Passed |
-| Milestone A: nurse sign-in, register, search, new sheet, save draft, 422 on start without prescription, sign-out. Built-in browser, native jars and PostgreSQL, not Compose | Passed |
-| Prescriptions, acknowledgment, linked treatment start, medications (B) | **Not verified** |
-| Scheduling (C) | **Not verified** |
-| Laboratory (D) | **Not verified** |
+| Milestone A: nurse sign-in, register, search, new sheet, save draft, 422 on start without prescription, sign-out. Native jars and PostgreSQL | Passed |
+| Milestones B, C, D in the built-in browser against Docker Compose (Docker Desktop, 2026-12-23) | Passed, details below |
 | `scripts/staff-browser-check.mjs`, FastAPI mode in a browser | Not run |
 
-The Compose run for B and C did not start: port 8888 was taken by the `dialycore-phase3` project from the main checkout, which was left running. No second stack was started beside it.
+The Compose run used project `dialycore-fe` with the `staff`, `orders`, `scheduling` and `laboratory` overlays,
+built from this branch. Ports were moved to 18088, 18761, 18888 and 3001 with temporary override files, because
+`dialycore-phase3` was running on the usual ones. Records were synthetic. Catalog, scheduling and laboratory
+permissions were fixture grants in that project's disposable Identity database.
+
+- **B:** prescription draft, issue, new version supersedes, discontinue; acknowledgment; a mismatched target weight
+  is rejected; linked start takes the prescribed weight and records the snapshot; complete, sign and lock.
+  Medication and variant submission, activation, two orders, substitution, discontinuation.
+- **C:** room, weekly Monday and Wednesday schedule, dated occurrences, Monday Missed stays Missed after Wednesday
+  Attended, explicit replacement, full room returns 409, capacity change then booking, cancellation with reason,
+  schedule replacement creating version 2.
+- **D:** investigation, serology and culture record and correction; UNKNOWN and NEGATIVE styled differently;
+  replaced versions retained; each culture version keeps its own susceptibility; a stopped Laboratory service
+  shows the 503 message without signing out.
+
+Found and fixed: the culture correction form prefilled the previous report time. It now requires a new one, as the
+other correction forms do.
+
+Not exercised: session expiry (401), a 403 from a service, idempotent retry after a lost response, catalog
+deactivation, linking a sheet to an appointment.
 
 Typecheck is weak: the project has no `@types/react`, so most JSX props are unchecked.
-
-### To verify
-
-Add to `compose.yml` the overlays `staff`, `orders`, `scheduling`, `laboratory`, run `npm run dev -- --mode staff`, then check:
-
-1. Physician drafts and issues; nurse acknowledges; nurse starts, completes and signs a linked sheet.
-2. Scheduling: Monday Missed stays Missed after Wednesday Attended; explicit replacement; a full room returns 409.
-3. Laboratory: initial UNKNOWN, correction to NEGATIVE, both versions shown; culture correction keeps each version's susceptibility.
-
-The seeded demo roles have no catalog, scheduling or laboratory permissions. Testing those needs fixture grants in a disposable Identity database, as CI does.
 
 ## Backend gaps (no backend code changed)
 

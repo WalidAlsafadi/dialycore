@@ -22,10 +22,6 @@ type CultureReport = Version & {
 type ReportDetail = { report: CultureReport; susceptibilities: Susceptibility[] };
 
 const statuses = ["PENDING", "PRELIMINARY", "FINAL"];
-const local = (iso: string) => {
-  const parsed = new Date(iso);
-  return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
 
 /** Shows the stored text. UNKNOWN is deliberately styled so it cannot be read as NEGATIVE. */
 function ResultValue({ text }: { text: string }) {
@@ -199,8 +195,7 @@ function cultureKind({ api, staff }: StaffSectionProps, sessions: { sessionId: s
       <StatusSelect name="reportStatus" label="Report status" current={previous?.reportStatus} />
       <Field label="Culture result" name="cultureResult" maxLength={2000} defaultValue={previous?.cultureResult ?? ""} required />
       <Field label="Organism" name="organism" maxLength={200} defaultValue={previous?.organism ?? ""} />
-      <Field label="Reported at" name="reportedAt" type="datetime-local" required
-        defaultValue={previous ? local(previous.reportedAt) : ""} />
+      {reportedAt}
       <SusceptibilityFields previous={previous?.susceptibilities ?? []} />
     </>,
     versionBody: (data) => ({
