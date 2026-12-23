@@ -80,7 +80,7 @@ Clinical and security rules:
 **Owner: Codex. Reviewer: ChatGPT.**
 
 1. Fetch the latest `origin/feature/full-compose-integration` (including this handoff-file commit).
-2. Rebase or otherwise synchronize `feature/final-demo-rbac` onto that latest integration branch. Preserve both RBAC commits and all eight changed files.
+2. Rebase or otherwise synchronize `feature/final-demo-rbac` onto that latest integration branch. Preserve both RBAC commits and all nine changed files.
 3. Resolve conflicts carefully, especially in `.github/workflows/phase3.yml` and `docs/IMPLEMENTATION_PROGRESS.md`. Do not discard the frontend merge or integration work.
 4. Re-run the relevant Python demo tests, RBAC dry-run, Maven/Compose workflow, and staff/security checks.
 5. Push the synchronized branch and open a PR targeting `feature/full-compose-integration`, **not** `main`.

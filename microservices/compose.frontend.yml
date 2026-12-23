@@ -12,7 +12,7 @@ services:
         condition: service_healthy
   frontend:
     profiles: [browser]
-    image: dialycore-frontend:latest
+    image: ${DIALYCORE_FRONTEND_IMAGE:-dialycore-frontend:latest}
     build:
       context: ../frontend
       dockerfile: Dockerfile
@@ -21,7 +21,7 @@ services:
       gateway:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3000:8080"
+      - "127.0.0.1:${DIALYCORE_FRONTEND_PORT:-3000}:8080"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]

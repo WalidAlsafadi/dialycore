@@ -1,13 +1,8 @@
 import unittest
 from unittest.mock import patch
-from uuid import UUID
 
-from final_demo_rbac import CLINICAL, REPORTING, provision, remove_temporary_reporting
-
-
-NURSE_ID = str(UUID(int=1))
-PHYSICIAN_ID = str(UUID(int=2))
-PROFILES = {"nurse": {"staffId": NURSE_ID}, "physician": {"staffId": PHYSICIAN_ID}}
+import demo_guard
+from final_demo_rbac import CLINICAL, REPORTING, provision
 
 
 class DemoGrantsTest(unittest.TestCase):
@@ -21,22 +16,36 @@ class DemoGrantsTest(unittest.TestCase):
         self.assertNotIn("treatment.session-events.record", CLINICAL["physician"])
         self.assertEqual(set(REPORTING), {"nurse"})
 
-    @patch("final_demo_rbac.identity_sql", return_value="[]")
-    def test_provision_replay_preserves_existing_overrides(self, sql):
-        self.assertEqual(provision("docker", None, PROFILES, CLINICAL), [])
-        statement = sql.call_args.args[2]
-        self.assertIn("ON CONFLICT DO NOTHING", statement)
-        self.assertIn("LOCAL_DEMO_PERMISSION_GRANTED", statement)
-        self.assertIn("FROM inserted", statement)
-        self.assertNotIn("demo-admin", statement)
+    def test_unsupported_grant_plan_is_refused(self):
+        with patch("demo_guard.grant") as grant, self.assertRaises(RuntimeError):
+            provision("docker", None, {"admin": ("patient.read",)})
+        grant.assert_not_called()
 
-    @patch("final_demo_rbac.identity_sql")
-    def test_reporting_cleanup_limits_scope_to_inserted_grants(self, sql):
-        remove_temporary_reporting("docker", None, PROFILES, [[NURSE_ID, "reporting.patient.read"]])
+    def test_grant_writes_override_receipt_and_named_audit_in_one_statement(self):
+        with patch("demo_guard.require_synthetic"), \
+                patch("demo_guard.identity_sql", return_value="[]") as sql:
+            self.assertEqual(provision("docker", None, CLINICAL), [])
+        sql.assert_called_once()
         statement = sql.call_args.args[2]
-        self.assertIn("reporting.patient.read", statement)
-        self.assertNotIn("reporting.unit.read", statement)
-        self.assertIn("LOCAL_DEMO_PERMISSION_REMOVED", statement)
-        with self.assertRaises(RuntimeError):
-            remove_temporary_reporting("docker", None, PROFILES, [[PHYSICIAN_ID, "reporting.patient.read"]])
-        self.assertEqual(sql.call_count, 1)
+        for fragment in ("ON CONFLICT DO NOTHING", "demo_grant_receipt", "permission_code FROM inserted"):
+            self.assertIn(fragment, statement)
+        self.assertNotIn("'demo-admin'", statement)
+
+    def test_revocation_is_reported_only_after_it_is_verified(self):
+        with patch("demo_guard.require_synthetic"), \
+                patch("demo_guard.identity_sql", side_effect=['[["demo-nurse","reporting.export"]]', "1"]):
+            with self.assertRaisesRegex(RuntimeError, "could not be verified"):
+                demo_guard.revoke("docker", None, temporary_only=True)
+
+    def test_revocation_only_removes_receipted_allow_overrides(self):
+        with patch("demo_guard.require_synthetic"), \
+                patch("demo_guard.identity_sql", side_effect=["[]", "0"]) as sql:
+            demo_guard.revoke("docker", None, temporary_only=True)
+        statement = sql.call_args_list[0].args[2]
+        self.assertIn("UPDATE demo_grant_receipt", statement)
+        self.assertIn("AND temporary", statement)
+        self.assertIn("AND o.allowed", statement)
+
+
+if __name__ == "__main__":
+    unittest.main()

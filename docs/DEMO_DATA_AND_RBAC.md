@@ -6,7 +6,7 @@ The seed creates 16 longitudinal examples and a further 16 registry examples. Th
 
 ## Accounts and permissions
 
-Use the existing synthetic accounts seeded by the unified deployment. Retrieve the three passwords privately from `%LOCALAPPDATA%\DialyCore\stack.env`, or the equivalent private configuration directory on Linux. The keys are `DEMO_ADMIN_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD` and `DEMO_NURSE_PASSWORD`. The seed obtains the current effective permissions from `/api/identity/me` and never writes staff grants or credentials.
+Use the existing synthetic accounts seeded by the unified deployment. Retrieve the three passwords privately from `%LOCALAPPDATA%\DialyCore\stack.env`, or the equivalent private configuration directory on Linux. The keys are `DEMO_ADMIN_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD` and `DEMO_NURSE_PASSWORD`. The seed reads effective permissions from `/api/identity/me` and never writes staff grants or credentials.
 
 | Existing account | Seeded role and its grants | Additional grants with the deployment's explicit `--demo-permissions` option |
 |---|---|---|
@@ -16,9 +16,50 @@ Use the existing synthetic accounts seeded by the unified deployment. Retrieve t
 
 Identity stores an account's display name and optional email on the existing staff-account record. The deployed REST API exposes authentication, the caller's profile and session management. Staff creation, profile editing, role assignment and an audited grant-management API are absent. Scheduler, Laboratory Technician and Medication Catalog Manager are therefore proposed categories, with duties represented by the existing narrowly granted synthetic accounts. This is a demonstration matrix. The existing many-to-many schema and per-user overrides remain the underlying model.
 
-### Opt-in final clinical overrides
+## Run order
 
-The final plan adds the following account-level grants to the preceding matrix. The role definitions and ordinary deployment grants remain as listed above.
+Run from the repository root, with the unified local project running on port 3000 and the three synthetic accounts present. Each step depends on the one before it.
+
+1. Start the stack with the local demonstration grants. On a new deployment, `--initialize --demo-permissions` also marks it as synthetic. [Unified deployment guide](../microservices/FULL_STACK.md)
+2. For a deployment that existed before the marker, review it and mark it once. See [Synthetic environment guard](#synthetic-environment-guard).
+3. Seed the base cohort.
+4. Apply the clinical grant plan.
+5. Run the verification.
+
+```powershell
+python -B microservices/scripts/demo_guard.py mark --local-demo
+```
+
+```powershell
+python -B microservices/scripts/demo_data.py --apply --local-demo
+```
+
+```powershell
+python -B microservices/scripts/final_demo_rbac.py --apply --local-demo
+```
+
+```powershell
+python -B microservices/scripts/final_demo_check.py --local-demo
+```
+
+`demo_data.py --dry-run` and `final_demo_rbac.py --dry-run` make no connections or writes. `demo_data.py --verify --local-demo` rechecks the seeded records. To use a separate external configuration directory, add `--config-dir PATH`.
+
+## Synthetic environment guard
+
+Every write by these tools requires all of the following, and refuses otherwise:
+
+- a local Docker socket, and the frontend of the selected Compose project on its expected loopback port;
+- a deployment marker stored in the Identity database that matches `synthetic-deployment.json` in the private configuration directory, for the same Compose project;
+- exactly the three demonstration staff accounts, active, each with its expected display name and single role;
+- no patient record outside the reserved `DEMO-` hospital and government identifier namespace.
+
+Run `demo_guard.py mark --local-demo` only when you know the deployment holds synthetic data. The marker records a declaration and these checks. It cannot prove that free-text fields are fictional. If the command refuses because of records outside the namespace, do not delete them. Use a separate empty deployment instead.
+
+`demo_guard.py check --local-demo` reports the current state without writing.
+
+## Clinical and Reporting grants
+
+The clinical plan adds these account-level overrides to the matrix above. Role definitions and ordinary deployment grants do not change.
 
 | Account | Additional permissions |
 |---|---|
@@ -26,43 +67,43 @@ The final plan adds the following account-level grants to the preceding matrix. 
 | `demo-physician` | `patient.lifecycle.read`, `patient.lifecycle.write`, `patient.clinical.read`, `patient.clinical.write`, `treatment.access.read`, `treatment.access.approve`, `treatment.access.manage`, `treatment.session-events.read` |
 | `demo-nurse` | `patient.lifecycle.read`, `patient.clinical.read`, `treatment.access.read`, `treatment.access.use`, `treatment.session-events.read`, `treatment.session-events.record` |
 
+Each added override is written together with a receipt and an Identity audit row that names the permission. Existing overrides, including explicit denies, are never changed.
+
 ```powershell
-python -B microservices/scripts/final_demo_rbac.py --dry-run
-python -B microservices/scripts/final_demo_rbac.py --apply --local-demo
-python -B microservices/scripts/final_demo_check.py --local-demo
+python -B microservices/scripts/final_demo_rbac.py --revoke --local-demo
 ```
 
-Apply validates the existing synthetic accounts through Identity and uses the local Identity-owned provisioning connection. It reports effective permissions and newly inserted overrides, preserves explicit denies, and writes an Identity audit row for each inserted override in the same statement. Existing audit rows identify the affected staff account and local operation. The CLI reports individual permission names because the current outbox has no permission-metadata field.
+`--revoke` removes every override that holds an open receipt, including those added by `--demo-permissions` and `--demo-reporting`, and confirms the removal. Add `--reporting` to remove only the Reporting grants. Overrides created before receipts existed have none and are left in place.
 
-The check extends the existing private journal with a small fixture set. It adds one medical condition, allergy, surgery and emergency contact, one explicit no-known-allergies declaration and one inactive status-history record. It registers two accesses, ends one, and records one linked complication and intervention on a new signed Treatment sheet. It leaves a second draft linked to a cancelled appointment for the denied-start example. Search `DEMO-HOSP-942100` for the clinical and vascular records. `DEMO-HOSP-942101` and `DEMO-HOSP-942102` demonstrate UNKNOWN and NO_KNOWN_ALLERGIES, and `DEMO-HOSP-942103` demonstrates historical access after inactivation.
+Reporting stays opt-in. `--apply --reporting` adds the three nurse grants until revoked. `final_demo_check.py --local-demo --reporting` instead adds them temporarily and removes them. If that run is killed, the next run of any of these tools removes the temporary grants first.
 
-Reporting remains separately opt-in. `final_demo_rbac.py --dry-run --reporting` shows its three nurse grants. To test patient, monthly and print preparation and clean up only grants added by the test, use `final_demo_check.py --local-demo --reporting`. Add `--outages` for targeted Scheduling and Audit stops and restarts. Run those checks on the local synthetic stack when it can briefly tolerate those service interruptions. The ordinary check does not stop services.
+## What the verification does
+
+The check extends the private journal with a small fixture set: one medical condition, allergy, surgery and emergency contact, one explicit no-known-allergies declaration, one inactive status-history record, two vascular accesses of which one is ended, and one linked complication and intervention on a signed Treatment sheet. It leaves one draft linked to a cancelled appointment. Search `DEMO-HOSP-942100` for the clinical and vascular records, `942101` and `942102` for the UNKNOWN and NO_KNOWN_ALLERGIES states, and `942103` for history after inactivation. `942190` is used only for the concurrent primary-access check and is returned to the same primary access afterwards.
+
+Each run also signs in, exercises per-device revocation, and then revokes every session the tooling opened.
+
+`--outages` stops and restores Scheduling, and Audit when combined with `--reporting`. It is refused unless the deployment was marked disposable, which is only possible for an empty, isolated Compose project.
 
 ### Workload registration
 
-The existing Treatment certificate is checked in Identity before the clinical verification. `scheduling.attendance.confirm` is a certificate-bound workload scope. Staff use `scheduling.read` to view appointments and `treatment.write` to link a draft. The shared check proves lookup and attendance token issuance, refusal of the Audit-purpose credential for attendance and Scheduling's certificate binding. Revocation and repeated delivery are exercised in the isolated Linux regression so the shared certificate and working attendance configuration remain intact.
+The existing Treatment certificate is checked in Identity before the clinical verification. `scheduling.attendance.confirm` is a certificate-bound workload scope. Staff use `scheduling.read` to view appointments and `treatment.write` to link a draft.
 
-## Run the seed
+## Isolated integration check
 
-From the repository root, with the unified local project running on port 3000:
+`integration_check.py` builds a second stack, runs every step above twice, checks DENY preservation, recovery of interrupted grants, outage restoration and idempotency, then stops the stack. It needs about 4 GB of free Docker memory. CI runs it in the `demo-tooling-integration` job.
 
 ```powershell
-python -B microservices/scripts/demo_data.py --dry-run
-python -B microservices/scripts/demo_data.py --apply --local-demo
-python -B microservices/scripts/demo_data.py --verify --local-demo
+$env:DIALYCORE_PROJECT = "dialycore-itest"; $env:DIALYCORE_FRONTEND_PORT = "3100"; python -B microservices/scripts/integration_check.py "$env:LOCALAPPDATA\DialyCore-itest\config"
 ```
 
-The dry run makes no connections or writes. Apply requires explicit `--local-demo`, a local Docker socket, the unified project's frontend published on `127.0.0.1:3000` and its existing private configuration. To use a separate external configuration directory, add `--config-dir PATH`. If the optional Scheduling, Laboratory and catalog grants are absent and you want to seed those sections, enable the existing local-only `--demo-permissions` deployment option before the initial apply. [Unified deployment guide](../microservices/FULL_STACK.md)
-
-For a walkthrough, search for `DEMO-HOSP-942100` as the nurse. This patient has treatments in November and December, separately recorded Monday and Wednesday appointment outcomes, two prescription versions, medication course history, and original and corrected Laboratory, Serology and Culture data.
-
-Run the focused regression checks with `python -B -m unittest discover -s microservices/scripts -p test_demo_data.py -v`.
+Run the unit tests with `python -B -m unittest discover -s microservices/scripts -p "test_*.py" -v`.
 
 ## Reruns and recovery
 
-Keep the private `dialycore-academic-cohort-v1.json` manifest with the volumes and signing material. It records synthetic operations, responses and owning UUIDs, and is bound to the three authenticated staff identities. It contains no passwords or tokens. Patient registration recovers only an exact demographic match at the reserved identifier. Supported writes reuse deterministic idempotency keys. For state transitions without keys, the seed consults the owner and uses the current state or a revision check. Completed operations are skipped. Staff sessions and audited reads can still create normal audit activity on verification.
+Keep the private `dialycore-academic-cohort-v1.json` manifest with the volumes and signing material. It records synthetic operations, responses and owning UUIDs, and is bound to the three staff identities. It contains no passwords or tokens. `demo-sessions.json` holds only session identifiers so that an interrupted run's sessions can be revoked later. Patient registration recovers only an exact demographic match at the reserved identifier. Supported writes reuse deterministic idempotency keys. For state transitions without keys, the seed consults the owner and uses the current state or a revision check.
 
-If a run is interrupted, rerun the same command with the same configuration and permission set. A crashed process can leave a `.lock` file beside the manifest. Remove only that stale lock after checking the seeder has exited. Keep the manifest so it can reconcile the last request. When a fixture cannot be replayed safely, the script stops at the named operation. Check the owner API before changing a pending receipt. Keep existing patient and clinical records in place. Resetting this cohort in the shared project is unsupported. Use a separate isolated Docker engine and a private configuration for a disposable dataset.
+If a run is interrupted, rerun the same command with the same configuration. A killed process can leave a `.lock` file beside the manifest. Remove only that stale lock after checking the process has exited. When a fixture cannot be replayed safely, the script stops at the named operation. Keep existing patient and clinical records in place. Resetting this cohort in the shared project is unsupported.
 
 ## Scope and limitations
 

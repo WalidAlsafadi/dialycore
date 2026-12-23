@@ -16,7 +16,13 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = "dialycore"
+DEFAULT_PROJECT = "dialycore"
+# A second, isolated deployment can run beside the default one for tests.
+PROJECT = os.environ.get("DIALYCORE_PROJECT", DEFAULT_PROJECT)
+if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", PROJECT):
+    raise SystemExit("DIALYCORE_PROJECT must be a lowercase Compose project name.")
+FRONTEND_PORT = int(os.environ.get("DIALYCORE_FRONTEND_PORT", "3000"))
+FRONTEND_IMAGE = f"{PROJECT}-frontend:latest"
 OVERLAYS = ("", ".staff", ".orders", ".scheduling", ".workload", ".audit",
             ".laboratory", ".reporting", ".frontend")
 PASSWORDS = tuple(f"{name}_DB_PASSWORD" for name in
@@ -66,6 +72,8 @@ def config_dir(value):
         else:
             value = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "DialyCore"
     directory = value.resolve()
+    if PROJECT != DEFAULT_PROJECT and directory.name == "DialyCore":
+        raise RuntimeError("An isolated project needs its own --config-dir.")
     if directory.is_relative_to(ROOT.parent):
         raise RuntimeError("The local configuration must be outside the repository.")
     if any(char in directory.as_posix() for char in "'\r\n"):
@@ -118,8 +126,10 @@ def compose_env(directory):
             raise RuntimeError(f"{name} must contain a configured 48-character hex password.")
     if any(entries.get(key) != f"'{path.as_posix()}'" for key, path in paths.items()):
         raise RuntimeError("Configuration paths must match this directory. Restore the original paths or update the three path entries.")
-    return {key: value for key, value in os.environ.items()
-            if key.upper() not in entries and not key.upper().startswith("COMPOSE_")}
+    environment = {key: value for key, value in os.environ.items()
+                   if key.upper() not in entries and not key.upper().startswith("COMPOSE_")}
+    environment.update(DIALYCORE_FRONTEND_PORT=str(FRONTEND_PORT), DIALYCORE_FRONTEND_IMAGE=FRONTEND_IMAGE)
+    return environment
 
 
 def local_docker(docker):
@@ -217,25 +227,9 @@ def verify_workloads(docker, directory, enroll):
         raise RuntimeError("Treatment workload enrollment could not be verified.")
 
 
-def grant_demo(docker, directory, grants):
-    values = ", ".join(f"('{account}', '{permission}')" for account, permissions in grants.items()
-                       for permission in permissions)
-    identity_sql(docker, directory, f"""
-        INSERT INTO staff_permission_overrides (staff_id, permission_code, allowed)
-        SELECT staff.staff_id, grant_list.permission_code, true
-        FROM (VALUES {values}) AS grant_list(username, permission_code)
-        JOIN staff_accounts staff ON staff.username = grant_list.username
-        WHERE (staff.username, staff.display_name) IN
-            (('demo-nurse', 'Demo Nurse'), ('demo-physician', 'Demo Physician'))
-          AND EXISTS (SELECT FROM staff_account_roles role WHERE role.staff_id = staff.staff_id
-                      AND role.role_code = CASE staff.username WHEN 'demo-nurse' THEN 'NURSE' ELSE 'PHYSICIAN' END)
-        ON CONFLICT DO NOTHING;
-    """)
-
-
 def start(docker, directory, args):
     if not args.backend_only and args.no_build:
-        run(docker, "image", "inspect", "dialycore-frontend:latest", capture=True,
+        run(docker, "image", "inspect", FRONTEND_IMAGE, capture=True,
             operation="Locate the previously built frontend image")
     elif not args.backend_only:
         for file in ("Dockerfile", "nginx.conf"):
@@ -251,9 +245,9 @@ def start(docker, directory, args):
         if not own_port:
             try:
                 with socket.socket() as probe:
-                    probe.bind(("127.0.0.1", 3000))
+                    probe.bind(("127.0.0.1", FRONTEND_PORT))
             except OSError as error:
-                raise RuntimeError("Port 3000 is occupied or unavailable. No unrelated service was stopped.") from error
+                raise RuntimeError(f"Port {FRONTEND_PORT} is occupied or unavailable. No unrelated service was stopped.") from error
     wait = ("--detach", "--wait", "--wait-timeout", "360")
     profile = () if args.backend_only else ("--profile", "browser")
     if not args.no_build:
@@ -266,17 +260,25 @@ def start(docker, directory, args):
     except RuntimeError as error:
         raise RuntimeError("Treatment workload enrollment is missing, revoked, or inconsistent. "
                            "Recover the expected credentials or explicitly enroll the local certificates.") from error
-    if args.demo_permissions:
-        grant_demo(docker, directory, DEMO_GRANTS)
-    if args.demo_reporting:
-        grant_demo(docker, directory, REPORT_GRANTS)
+    if args.demo_permissions or args.demo_reporting:
+        # Imported here because demo_guard builds on this module.
+        import demo_guard
+        compose(docker, directory, "up", *wait, "--no-build", "patient-service")
+        if args.initialize:
+            demo_guard.mark(docker, directory, args.disposable)
+        if args.demo_permissions:
+            demo_guard.grant(docker, directory, DEMO_GRANTS)
+        if args.demo_reporting:
+            demo_guard.grant(docker, directory, REPORT_GRANTS)
     print("Starting the remaining services and waiting for health checks.", flush=True)
     compose(docker, directory, *profile, "up", *wait, "--no-build")
     compose(docker, directory, *profile, "ps")
-    print("DialyCore backend healthy." if args.backend_only else "DialyCore is available at http://localhost:3000")
+    print("DialyCore backend healthy." if args.backend_only else f"DialyCore is available at http://localhost:{FRONTEND_PORT}")
 
 
 def main():
+    # demo_guard imports "full_stack"; keep one module instance when run as a script.
+    sys.modules.setdefault("full_stack", sys.modules[__name__])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", type=Path, help="External local configuration directory")
     actions = parser.add_subparsers(dest="action", required=True)
@@ -285,6 +287,8 @@ def main():
     launch.add_argument("--enroll-workloads", action="store_true", help="Enroll this directory's Treatment certificates")
     launch.add_argument("--demo-permissions", action="store_true", help="Opt in to limited synthetic clinical grants")
     launch.add_argument("--demo-reporting", action="store_true", help="Opt in to synthetic nurse Reporting grants")
+    launch.add_argument("--disposable", action="store_true",
+                        help="With --initialize in an isolated project, allow outage tests")
     launch.add_argument("--backend-only", action="store_true", help="Leave the browser service disabled")
     launch.add_argument("--no-build", action="store_true", help="Reuse the existing images")
     actions.add_parser("stop")

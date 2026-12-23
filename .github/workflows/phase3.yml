@@ -2,10 +2,10 @@ name: Phase 3 microservices
 
 on:
   pull_request:
-    paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
+    paths: ['microservices/**', 'frontend/**', 'backend/generate_demo_data.py', '.github/workflows/phase3.yml']
   push:
-    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration', 'feature/final-demo-rbac']
-    paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
+    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration']
+    paths: ['microservices/**', 'frontend/**', 'backend/generate_demo_data.py', '.github/workflows/phase3.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,8 @@ jobs:
         run: mvn -B -ntp -f microservices/pom.xml verify
       - name: Check demo tooling
         run: |
-          python3 -B -m unittest discover -s microservices/scripts -p 'test_*demo*.py' -v
+          python3 -c "import pathlib; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in pathlib.Path('microservices/scripts').glob('*.py')]"
+          python3 -B -m unittest discover -s microservices/scripts -p 'test_*.py' -v
           python3 -B microservices/scripts/final_demo_rbac.py --dry-run
       - name: Build and start Compose stack
         run: docker compose -f microservices/compose.yml up --build --wait --wait-timeout 240
@@ -67,3 +68,21 @@ jobs:
           if test -f "$RUNNER_TEMP/dialycore-local/stack.env"; then
             python3 -B microservices/scripts/full_stack.py --config-dir "$RUNNER_TEMP/dialycore-local" stop
           fi
+
+  demo-tooling-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DIALYCORE_PROJECT: dialycore-itest
+      DIALYCORE_FRONTEND_PORT: '3100'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Seed, provision, verify and check idempotency on a disposable stack
+        run: python3 -B microservices/scripts/integration_check.py "$RUNNER_TEMP/dialycore-itest/config"
+      - name: Inventory on failure
+        if: failure()
+        run: docker ps -a --filter label=com.docker.compose.project=dialycore-itest
