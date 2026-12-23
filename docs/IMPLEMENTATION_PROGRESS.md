@@ -1,5 +1,17 @@
 # DialyCore implementation progress
 
+## Synthetic demonstration cohort and RBAC
+
+The `feature/demo-data-rbac` branch extends deployment checkpoint `a9a2e51` with an explicitly local, dry-run-first seeder and a private operation journal. It adapted fictional identity literals from the legacy generator and used the owning services' authenticated REST APIs through production Nginx. The running project retains its original database volumes, staff credentials, signing keys and workload certificates. The three existing synthetic staff accounts authenticated as Nurse, Physician and System Administrator. Patient reads were denied to the administrator and anonymous callers were denied. Reporting remained unassigned.
+
+**Exact live counts.** Seeded 32 patients, 48 signed treatments (44 completed, four terminated early), 32 prescription versions and 32 nurse acknowledgments. Scheduling has two rooms, one capacity override, 16 recurring schedules and 71 appointments (48 attended, four missed, one cancelled, one rescheduled and 17 scheduled), including the explicit replacement. Orders has three medication products, six variants and 15 orders, with three discontinued originals and separate renewals. Laboratory has eight investigations and 12 result versions, eight Serology records and 12 result versions, and four cultures with six report versions and 10 susceptibility entries.
+
+**Verification.** Six Python regression tests passed, the CLI rejected apply without `--local-demo`, the dry run made no requests, and the public-release scan passed. The final apply replay made zero seed writes. Read-only owner aggregates matched Patient, Treatment and Scheduling totals. Live API checks confirmed signed sheets across November and December, prescription supersession, different prescribed dose and product strength, independent Monday MISSED and Wednesday ATTENDED outcomes, an explicit replacement, and preserved UNKNOWN and NEGATIVE Laboratory and Serology results. A previously existing Nginx verification patient remained visible. Only the unified Treatment container was restarted, and the owner checks passed again. No Java or migration changes required a Maven run.
+
+**Central Audit.** The existing Treatment worker published 196 events for the seeded patients. Read-only counts confirmed 48 sheet creations, 96 sheet updates, 48 signatures and four Laboratory reference reads in Audit.
+
+**Unassigned or unavailable.** Patient lifecycle and clinical records, vascular access, and session complications and interventions were skipped because the deployed demo roles lack the respective sensitive permissions. Dedicated Scheduler, Laboratory Technician and Catalog Manager accounts require audited staff and grant management operations, which are pending. Reporting remains opt-in and patient-specific ABAC remains pending. [Commands and role matrix](DEMO_DATA_AND_RBAC.md)
+
 ## Unified Compose integration
 
 The integration branch `feature/full-compose-integration` starts all Spring services in project `dialycore` using the existing modular overlays. The final overlay removes backend host ports and adds a browser profile for the port-8080 Nginx image on `127.0.0.1:3000`. The PowerShell and Python workflows create private persistent configuration for explicit first runs, stage Identity and workload enrollment before starting delivery workers, and preserve named database volumes on shutdown. Optional local demo grants target the two synthetic clinical accounts. Reporting grants require a separate opt-in.
