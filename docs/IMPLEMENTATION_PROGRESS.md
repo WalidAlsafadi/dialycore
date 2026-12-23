@@ -1,5 +1,13 @@
 # DialyCore implementation progress
 
+## Monthly unit Reporting
+
+**Implemented.** `GET /api/reports/unit/monthly/{YYYY-MM}` and the separately authorized `POST .../print` use protected Scheduling and Treatment owner summaries. Scheduling uses appointment dates in its configured zone and treats cancellations and replacements as separate recorded outcomes. Treatment counts started staff sheets assigned to their UTC start month. Completed and early-terminated sheets stay distinct, the unsigned denominator is finished sheets, and affected-session counts deduplicate multiple recorded complications. A missing or denied owner has null metrics. The report includes a monthly interval, definitions, and count denominators.
+
+**Limits.** Machine-capacity utilization lacks reliable historical staffed-capacity and machine-use data. Infection counts lack an approved recorded classification. Both are explicitly unavailable. No clinical rates or adequacy values are inferred. Unit reads require an unassigned Reporting grant and retain distinct owner grants. Both generation and print preparation require durable Central Audit acknowledgment.
+
+**Local verification.** The full Maven reactor passed 70 tests, nine legacy FastAPI tests passed in 39.07 seconds with one existing deprecation warning, and frontend typecheck and both builds passed. Compiled owner summaries against independent disposable PostgreSQL databases passed inclusive and exclusive month boundary checks, appointment status counts, unsigned staff sheet counts and distinct affected sessions. Linux CI runs the full deployment and verifies audited report generation through Gateway.
+
 ## Patient longitudinal Reporting
 
 **Implemented.** `GET /api/reports/patients/{id}` composes paginated appointments, started Treatment sheets with recorded weight and blood pressure, prescribed medication courses, Laboratory investigations, Serology, Cultures and vascular access. Detail pages under `/history/{section}/{parent}` expose authorized laboratory versions, culture susceptibility detail and Treatment complications or interventions. The patient and parent are checked through their owning service. A wrong-patient parent returns `404`. Each owner retains authorization of the forwarded staff identity. Forbidden or unavailable sections contain null records, while a successful empty section contains an empty list. Successful detail and report responses use `Cache-Control: no-store`.

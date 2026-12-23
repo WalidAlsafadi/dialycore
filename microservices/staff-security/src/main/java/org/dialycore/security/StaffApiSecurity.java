@@ -51,6 +51,17 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/reports/patients/*/print")
                         .access(AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasAuthority("reporting.patient.read"),
                                 AuthorityAuthorizationManager.hasAuthority("reporting.export")))
+                        .requestMatchers(HttpMethod.GET, "/api/reports/unit/monthly/*")
+                        .hasAuthority("reporting.unit.read")
+                        .requestMatchers(HttpMethod.POST, "/api/reports/unit/monthly/*/print")
+                        .access(AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasAuthority("reporting.unit.read"),
+                                AuthorityAuthorizationManager.hasAuthority("reporting.export")))
+                        .requestMatchers(HttpMethod.GET, "/internal/reporting/scheduling/monthly/*")
+                        .access(AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasAuthority("reporting.unit.read"),
+                                AuthorityAuthorizationManager.hasAuthority("scheduling.read")))
+                        .requestMatchers(HttpMethod.GET, "/internal/reporting/treatment/monthly/*")
+                        .access(AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasAuthority("reporting.unit.read"),
+                                AuthorityAuthorizationManager.hasAuthority("treatment.read")))
                         .requestMatchers(HttpMethod.GET, "/api/lab-investigations", "/api/lab-investigations/*",
                                 "/api/lab-investigations/*/results", "/api/lab-investigations/*/results/*")
                         .hasAuthority("laboratory.read")

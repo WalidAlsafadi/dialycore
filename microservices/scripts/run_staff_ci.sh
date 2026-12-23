@@ -75,3 +75,4 @@ compose+=( -f microservices/compose.reporting.yml )
 "${compose[@]}" exec -T reporting-service curl -fsS http://127.0.0.1:8089/actuator/health
 "${compose[@]}" exec -T reporting-service curl -fsS http://discovery-server:8761/eureka/apps/REPORTING-SERVICE >/dev/null
 python3 -B microservices/scripts/reporting_patient_check.py
+python3 -B microservices/scripts/reporting_monthly_check.py
