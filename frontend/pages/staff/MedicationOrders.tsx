@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { variantLabel, type Variant } from "./MedicationCatalog";
+import { Confirmation } from "./clinical/common";
 import {
   control, Field, formatInstant, grid, optional, optionalNumber, panel, staffName, TaskStatus, useTask, value,
   type PatientViewProps,
@@ -30,6 +31,7 @@ export function MedicationOrders({ api, staff, patient }: PatientViewProps) {
   const [variants, setVariants] = useState<Variant[] | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [substitutions, setSubstitutions] = useState<Substitution[]>([]);
+  const [stopping, setStopping] = useState<{ orderId: string; reason: string } | null>(null);
   const task = useTask();
   const canPrescribe = staff.roles.includes("PHYSICIAN") && staff.permissions.includes("orders.issue");
   const selected = courses?.find(({ orderId }) => orderId === selectedId);
@@ -96,12 +98,23 @@ export function MedicationOrders({ api, staff, patient }: PatientViewProps) {
           </p>;
         })}
         {canPrescribe && selected.courseStatus === "PRESCRIBED" && (
-          <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
-            await api.request(`/medication-orders/${selected.orderId}/discontinue`, "POST", { reason: value(data, "reason") });
-            await load();
-          })}>
+          <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+            event.preventDefault();
+            setStopping({ orderId: selected.orderId, reason: value(new FormData(event.currentTarget), "reason") });
+          }}>
             <Field label="Discontinuation reason" name="reason" maxLength={500} required />
             <Button variant="outline" disabled={task.busy}>Discontinue order</Button>
+            {stopping?.orderId === selected.orderId && <div className="w-full"><Confirmation busy={task.busy}
+              message={`Discontinue ${courseLabel(selected)}? A discontinued course cannot be restarted.`}
+              onCancel={() => setStopping(null)}
+              onConfirm={() => void task.run(async () => {
+                try {
+                  await api.request(`/medication-orders/${stopping.orderId}/discontinue`, "POST", { reason: stopping.reason });
+                } finally {
+                  setStopping(null);
+                  await load();
+                }
+              })} /></div>}
           </form>
         )}
         {canPrescribe && (courses?.length ?? 0) > 1 && (

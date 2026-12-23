@@ -3,13 +3,17 @@ import { Button } from "../../components/ui/button";
 import { StaffApiError } from "../../services/staffApi";
 import { PatientLinks, PatientSearch } from "./PatientSearch";
 import type { Prescription } from "./PrescriptionsSection";
+import { AccessSelection } from "./AccessSelection";
 import { AppointmentLink } from "./AppointmentLink";
 import { control, Field, grid, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
 import { TreatmentEvents } from "./TreatmentEvents";
-import { editorContent, readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
+import { editorContent, localDateTime, readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
 
-function instant(data: FormData, name: string) {
-  return value(data, name) ? new Date(value(data, name)).toISOString() : null;
+/** The inputs hold minutes only, so an untouched time is sent back as recorded, seconds included. */
+function instant(data: FormData, name: string, recorded: string | null) {
+  const entered = value(data, name);
+  if (!entered) return null;
+  return entered === localDateTime(recorded) ? recorded : new Date(entered).toISOString();
 }
 
 export default function PatientsSection({ api, staff, patient, onPatient }: StaffSectionProps) {
@@ -63,22 +67,40 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
     updateSheet(await api.request<Sheet>(`/treatment-sheets/${id}`));
   }
 
+  /** Adds an appointment or access to the open draft, leaving the recorded values as they are. */
+  const prepare = (draft: Sheet, reference: { scheduleOccurrenceId: string } | { vascularAccessId: string }) =>
+    run(async () => {
+      try {
+        updateSheet(await api.request<Sheet>(`/treatment-sheets/${draft.sessionId}`, "PUT", {
+          revision: draft.revision, state: draft.state, startedAt: draft.startedAt, endedAt: draft.endedAt,
+          terminationReason: draft.terminationReason, measurements: draft.measurements, ...reference,
+        }));
+      } catch (problem) {
+        if (problem instanceof StaffApiError && problem.status === 409) await refreshSheet(draft.sessionId);
+        throw problem;
+      }
+    });
+
   return <>
     <TaskStatus task={task} />
     {!can("patient.read") && <p>Your staff role has no patient access.</p>}
     {can("patient.read") && <PatientSearch api={api} disabled={busy} onOpen={(id) => void run(() => openPatient(id))} />}
     {can("patient.create") && (
-      <form className={panel} onSubmit={(event) => submit(event, async (data) => {
-        const created = await api.request<Patient>("/patients", "POST", {
-          firstName: value(data, "firstName"), middleName: value(data, "middleName") || null,
-          lastName: value(data, "lastName"), dateOfBirth: value(data, "dateOfBirth"),
-          gender: value(data, "gender"), hospitalPatientNumber: value(data, "hospitalPatientNumber"),
-          governmentId: value(data, "governmentId"), bloodGroup: value(data, "bloodGroup") || null,
+      <form className={panel} onSubmit={(event) => {
+        const form = event.currentTarget;
+        submit(event, async (data) => {
+          const created = await api.request<Patient>("/patients", "POST", {
+            firstName: value(data, "firstName"), middleName: value(data, "middleName") || null,
+            lastName: value(data, "lastName"), dateOfBirth: value(data, "dateOfBirth"),
+            gender: value(data, "gender"), hospitalPatientNumber: value(data, "hospitalPatientNumber"),
+            governmentId: value(data, "governmentId"), bloodGroup: value(data, "bloodGroup") || null,
+          });
+          onPatient(created);
+          setSheet(null);
+          setSheets([]);
+          form.reset();
         });
-        onPatient(created);
-        setSheet(null);
-        setSheets([]);
-      })}>
+      }}>
         <h2 className="mb-3 text-lg font-semibold">Register patient</h2>
         <div className={grid}>
           <Field label="First name" name="firstName" required />
@@ -125,18 +147,9 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
     )}
     {patient && sheet?.patientId === patient.patientId && <>
       <AppointmentLink key={`link-${sheet.sessionId}`} api={api} staff={staff} sheet={sheet} busy={busy}
-        onLink={(occurrenceId) => run(async () => {
-          try {
-            updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
-              revision: sheet.revision, state: sheet.state, startedAt: sheet.startedAt, endedAt: sheet.endedAt,
-              terminationReason: sheet.terminationReason, measurements: sheet.measurements,
-              scheduleOccurrenceId: occurrenceId,
-            }));
-          } catch (problem) {
-            if (problem instanceof StaffApiError && problem.status === 409) await refreshSheet(sheet.sessionId);
-            throw problem;
-          }
-        })} />
+        onLink={(occurrenceId) => prepare(sheet, { scheduleOccurrenceId: occurrenceId })} />
+      <AccessSelection key={`access-${sheet.sessionId}-${sheet.state}`} api={api} staff={staff} sheet={sheet} busy={busy}
+        onSelect={(accessId) => prepare(sheet, { vascularAccessId: accessId })} />
       {(can("treatment.session-events.read") || can("treatment.session-events.record")) &&
         <TreatmentEvents key={`events-${sheet.sessionId}-${sheet.state}`} api={api} staff={staff} sheet={sheet}
           onRecorded={() => refreshSheet(sheet.sessionId)} />}
@@ -144,8 +157,8 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
         canEdit={can("treatment.write")} canSign={can("treatment.sign")}
         onSave={(data) => run(async () => {
           updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
-            revision: sheet.revision, state: value(data, "state"), startedAt: instant(data, "startedAt"),
-            endedAt: instant(data, "endedAt"), terminationReason: value(data, "terminationReason") || null,
+            revision: sheet.revision, state: value(data, "state"), startedAt: instant(data, "startedAt", sheet.startedAt),
+            endedAt: instant(data, "endedAt", sheet.endedAt), terminationReason: value(data, "terminationReason") || null,
             measurements: readMeasurements(data),
             // The service accepts a version only on the request that starts the treatment.
             prescriptionVersionId: value(data, "state") === "IN_PROGRESS" && sheet.state === "DRAFT"

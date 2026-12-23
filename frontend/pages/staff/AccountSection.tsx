@@ -23,7 +23,7 @@ export default function AccountSection({ api, staff }: StaffSectionProps) {
     if (device.sessionId === staff.sessionId) {
       // Signing out revokes this session; the workspace then returns to the sign-in form.
       await api.logout();
-      api.onSessionExpired();
+      api.onSignedOut();
       return;
     }
     try {

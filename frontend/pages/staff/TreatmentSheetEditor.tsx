@@ -10,7 +10,8 @@ export type Sheet = {
   startedAt: string | null; endedAt: string | null; terminationReason: string | null;
   measurements: Measurements; signedAt: string | null; signerName: string | null;
   prescriptionVersionId: string | null; prescriptionSnapshot: PrescriptionSettings | null;
-  scheduleOccurrenceId?: string;
+  scheduleOccurrenceId?: string; vascularAccessId?: string;
+  vascularAccessSnapshot?: { accessType: string; site: string; side: string; establishedDate: string };
 };
 
 export const stateLabels: Record<State, string> = {
@@ -35,7 +36,7 @@ const flags = [
 ] as const;
 
 /**
- * Changes only when the editor's content does. Recording an event or linking an appointment raises the
+ * Changes only when the editor's content does. Recording an event, linking an appointment or selecting an access raises the
  * revision without touching these fields, and must not discard what is typed but not yet saved.
  */
 export function editorContent(sheet: Sheet) {
@@ -58,7 +59,7 @@ export function readMeasurements(data: FormData): Measurements {
   return measurements;
 }
 
-function localDateTime(iso: string | null) {
+export function localDateTime(iso: string | null) {
   if (!iso) return "";
   const parsed = new Date(iso);
   return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);

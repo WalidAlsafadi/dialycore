@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import type { StaffApi, Staff } from "../../services/staffApi";
@@ -73,8 +73,11 @@ export function useTask() {
 }
 
 export function TaskStatus({ task }: { task: { busy: boolean; error: string } }) {
+  const alert = useRef<HTMLParagraphElement>(null);
+  // Long pages: an error reported far from the button that caused it must still be seen.
+  useEffect(() => alert.current?.scrollIntoView({ block: "center" }), [task.error]);
   return <>
-    {task.error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{task.error}</p>}
+    {task.error && <p ref={alert} role="alert" className="rounded-lg border border-destructive p-3 text-sm">{task.error}</p>}
     {task.busy && <p role="status" className="text-sm text-muted-foreground">Working&hellip;</p>}
   </>;
 }

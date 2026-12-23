@@ -56,6 +56,7 @@ export default function StaffWorkflow() {
   }
 
   api.onSessionExpired = () => signedOut("Your session ended. Sign in again to continue.");
+  api.onSignedOut = () => signedOut("");
 
   useEffect(() => {
     const follow = () => setRoute(currentHash());

@@ -44,6 +44,9 @@ export class StaffApi {
   /** Called when the device session can no longer be renewed. */
   onSessionExpired: () => void = () => {};
 
+  /** Called after the user signs this session out from inside a section. */
+  onSignedOut: () => void = () => {};
+
   async login(username: string, password: string): Promise<Staff> {
     this.tokens = await this.send<Tokens>("/identity/login", {
       method: "POST", body: JSON.stringify({ username, password, deviceLabel: "DialyCore browser" }),
