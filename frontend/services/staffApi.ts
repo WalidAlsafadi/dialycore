@@ -2,22 +2,36 @@ export type Staff = {
   staffId: string;
   sessionId: string;
   displayName: string;
+  roles: string[];
   permissions: string[];
 };
 
 type Tokens = { accessToken: string; refreshToken: string; staff: Staff };
 
-class StaffApiError extends Error {
-  constructor(public readonly status: number, detail: string) {
-    super(detail || (status === 401 ? "Sign in again to continue." :
-      status === 403 ? "Your staff permissions do not allow this action." :
-      status === 503 ? "A required service is unavailable. Try again." : "The request could not be completed."));
+const statusMessages: Record<number, string> = {
+  400: "The request was not valid. Check the entered values.",
+  401: "Sign in again to continue.",
+  403: "Your staff permissions do not allow this action.",
+  404: "The record was not found.",
+  409: "The record changed or cannot make this transition. Reload it and review before retrying.",
+  422: "A clinical prerequisite was not met, so nothing was saved.",
+  503: "A required service is unavailable. Nothing was confirmed; try again.",
+  504: "A service did not answer in time. Reload to check whether the change was saved.",
+};
+
+export class StaffApiError extends Error {
+  constructor(public readonly status: number, detail = "") {
+    super(detail || statusMessages[status] || "The request could not be completed.");
   }
 }
 
 export class StaffApi {
   private tokens: Tokens | null = null;
   private renewing: Promise<Tokens> | null = null;
+  private readonly pendingKeys = new Map<string, string>();
+
+  /** Called when the device session can no longer be renewed. */
+  onSessionExpired: () => void = () => {};
 
   async login(username: string, password: string): Promise<Staff> {
     this.tokens = await this.send<Tokens>("/identity/login", {
@@ -30,17 +44,48 @@ export class StaffApi {
     const session = this.tokens?.staff.sessionId;
     if (session) await this.request<void>(`/identity/sessions/${session}/revoke`, "POST");
     this.tokens = null;
+    this.pendingKeys.clear();
   }
 
-  async request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-    const options = { method, body: body === undefined ? undefined : JSON.stringify(body) };
+  async request<T>(path: string, method = "GET", body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+    const options = { method, body: body === undefined ? undefined : JSON.stringify(body), headers: extraHeaders };
     const current = this.tokens;
     try {
       return await this.send<T>(path, options, current?.accessToken);
     } catch (error) {
       if (!(error instanceof StaffApiError) || error.status !== 401 || !current || !this.tokens) throw error;
-      const updated = current === this.tokens ? await this.renew(current.refreshToken) : this.tokens;
+      let updated: Tokens;
+      try {
+        updated = current === this.tokens ? await this.renew(current.refreshToken) : this.tokens;
+      } catch (renewal) {
+        if (renewal instanceof StaffApiError && renewal.status === 401) {
+          this.tokens = null;
+          this.pendingKeys.clear();
+          this.onSessionExpired();
+        }
+        throw renewal;
+      }
       return this.send<T>(path, options, updated.accessToken);
+    }
+  }
+
+  /**
+   * POST with an Idempotency-Key. The key is reused while the outcome of an identical submission
+   * is unknown (network failure or 5xx), so retrying cannot record it twice.
+   */
+  async create<T>(path: string, body: unknown): Promise<T> {
+    const submission = `${path} ${JSON.stringify(body)}`;
+    const key = this.pendingKeys.get(submission) ?? crypto.randomUUID();
+    this.pendingKeys.set(submission, key);
+    try {
+      const created = await this.request<T>(path, "POST", body, { "Idempotency-Key": key });
+      this.pendingKeys.delete(submission);
+      return created;
+    } catch (error) {
+      if (error instanceof StaffApiError && error.status >= 400 && error.status < 500) {
+        this.pendingKeys.delete(submission);
+      }
+      throw error;
     }
   }
 
@@ -52,13 +97,21 @@ export class StaffApi {
   }
 
   private async send<T>(path: string, options: RequestInit, accessToken?: string): Promise<T> {
-    const headers = new Headers({ Accept: "application/json" });
+    const headers = new Headers(options.headers);
+    headers.set("Accept", "application/json");
     if (options.body) headers.set("Content-Type", "application/json");
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-    const response = await fetch(`/api${path}`, { ...options, headers, cache: "no-store" });
+    let response: Response;
+    try {
+      response = await fetch(`/api${path}`, { ...options, headers, cache: "no-store" });
+    } catch {
+      throw new StaffApiError(0, "The DialyCore gateway could not be reached.");
+    }
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
-      throw new StaffApiError(response.status, typeof problem?.detail === "string" ? problem.detail : "");
+      // A bare status title such as "Conflict" says less than our own wording.
+      const detail = typeof problem?.detail === "string" ? problem.detail : "";
+      throw new StaffApiError(response.status, detail);
     }
     return response.status === 204 ? undefined as T : response.json();
   }

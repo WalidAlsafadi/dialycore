@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Field, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
+
+export function PatientSearch({ api, disabled, onOpen }: {
+  api: StaffSectionProps["api"]; disabled?: boolean; onOpen: (patientId: string) => void;
+}) {
+  const task = useTask();
+  const [patients, setPatients] = useState<Patient[] | null>(null);
+
+  return (
+    <section className={panel} aria-labelledby="staff-patients">
+      <h1 id="staff-patients" className="text-xl font-semibold">Patients</h1>
+      <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
+        setPatients(await api.request<Patient[]>(`/patients?search=${encodeURIComponent(value(data, "search"))}`));
+      })}>
+        <Field label="Search by name or patient number" name="search" />
+        <Button disabled={task.busy || disabled}>Search</Button>
+      </form>
+      <TaskStatus task={task} />
+      {patients?.length === 0 && <p role="status" className="mt-3 text-sm">No patients found.</p>}
+      {!!patients?.length && (
+        <ul className="mt-3 divide-y">
+          {patients.map((entry) => (
+            <li key={entry.patientId}>
+              <Button variant="ghost" disabled={task.busy || disabled} onClick={() => onOpen(entry.patientId)}>
+                {entry.firstName} {entry.lastName} &middot; {entry.hospitalPatientNumber}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Patient context for the sections that read or write one patient's records. */
+export function PatientContext({ api, staff, patient, onPatient }: StaffSectionProps) {
+  const task = useTask();
+
+  if (!staff.permissions.includes("patient.read")) {
+    return <p className={panel}>Choosing a patient requires the patient read permission.</p>;
+  }
+  if (patient) {
+    return (
+      <section className={`${panel} flex flex-wrap items-center justify-between gap-3`} aria-label="Selected patient">
+        <div>
+          <p className="font-semibold">{patient.firstName} {patient.lastName}</p>
+          <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
+        </div>
+        <Button variant="outline" onClick={() => onPatient(null)}>Change patient</Button>
+      </section>
+    );
+  }
+  return <>
+    <TaskStatus task={task} />
+    <PatientSearch api={api} disabled={task.busy} onOpen={(id) => void task.run(async () => {
+      onPatient(await api.request<Patient>(`/patients/${id}`));
+    })} />
+  </>;
+}

@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { PatientSearch } from "./PatientSearch";
+import { control, Field, grid, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
+import { readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
+
+function instant(data: FormData, name: string) {
+  return value(data, name) ? new Date(value(data, name)).toISOString() : null;
+}
+
+export default function PatientsSection({ api, staff, patient, onPatient }: StaffSectionProps) {
+  const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const task = useTask();
+  const { busy, run, submit } = task;
+  const can = (permission: string) => staff.permissions.includes(permission);
+
+  async function loadSheets(id: string) {
+    if (can("treatment.read")) setSheets(await api.request<Sheet[]>(`/treatment-sheets?patientId=${id}`));
+  }
+
+  // Restores the list when returning to this section with a patient already selected.
+  useEffect(() => {
+    if (patient) void run(() => loadSheets(patient.patientId));
+  }, []);
+
+  async function openPatient(id: string) {
+    onPatient(null);
+    setSheet(null);
+    setSheets([]);
+    onPatient(await api.request<Patient>(`/patients/${id}`));
+    await loadSheets(id);
+  }
+
+  function updateSheet(updated: Sheet) {
+    setSheet(updated);
+    setSheets((current) => [updated, ...current.filter(({ sessionId }) => sessionId !== updated.sessionId)]);
+  }
+
+  return <>
+    <TaskStatus task={task} />
+    {!can("patient.read") && <p>Your staff role has no patient access.</p>}
+    {can("patient.read") && <PatientSearch api={api} disabled={busy} onOpen={(id) => void run(() => openPatient(id))} />}
+    {can("patient.create") && (
+      <form className={panel} onSubmit={(event) => submit(event, async (data) => {
+        const created = await api.request<Patient>("/patients", "POST", {
+          firstName: value(data, "firstName"), middleName: value(data, "middleName") || null,
+          lastName: value(data, "lastName"), dateOfBirth: value(data, "dateOfBirth"),
+          gender: value(data, "gender"), hospitalPatientNumber: value(data, "hospitalPatientNumber"),
+          governmentId: value(data, "governmentId"), bloodGroup: value(data, "bloodGroup") || null,
+        });
+        onPatient(created);
+        setSheet(null);
+        setSheets([]);
+      })}>
+        <h2 className="mb-3 text-lg font-semibold">Register patient</h2>
+        <div className={grid}>
+          <Field label="First name" name="firstName" required />
+          <Field label="Middle name" name="middleName" />
+          <Field label="Last name" name="lastName" required />
+          <Field label="Date of birth" name="dateOfBirth" type="date" required />
+          <div className="grid gap-1 text-sm font-medium">
+            <label htmlFor="staff-patient-gender">Gender</label>
+            <select id="staff-patient-gender" name="gender" className={control} defaultValue="UNKNOWN">
+              <option value="UNKNOWN">Unknown</option><option value="FEMALE">Female</option>
+              <option value="MALE">Male</option><option value="OTHER">Other</option>
+            </select>
+          </div>
+          <Field label="Hospital patient number" name="hospitalPatientNumber" placeholder="DEMO-HOSP-000001" required />
+          <Field label="Government ID" name="governmentId" placeholder="DEMO-GOV-00000001" required />
+          <Field label="Blood group" name="bloodGroup" />
+        </div>
+        <Button className="mt-4" disabled={busy}>Register patient</Button>
+      </form>
+    )}
+    {patient && (
+      <section className={panel}>
+        <h2 className="text-lg font-semibold">{patient.firstName} {patient.lastName}</h2>
+        <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
+        {can("treatment.write") && (
+          <Button className="mt-3" disabled={busy} onClick={() => void run(async () => {
+            updateSheet(await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId }));
+          })}>New treatment sheet</Button>
+        )}
+        {!!sheets.length && (
+          <ul className="mt-3 divide-y">
+            {sheets.map((entry) => <li key={entry.sessionId}>
+              <Button variant="ghost" disabled={busy} onClick={() => void run(async () => {
+                setSheet(await api.request<Sheet>(`/treatment-sheets/${entry.sessionId}`));
+              })}>
+                {entry.startedAt ? new Date(entry.startedAt).toLocaleString() : "Unstarted treatment"}
+                {" · "}{entry.signedAt ? "Signed" : stateLabels[entry.state]}
+              </Button>
+            </li>)}
+          </ul>
+        )}
+      </section>
+    )}
+    {patient && sheet?.patientId === patient.patientId && <div key={`${sheet.sessionId}-${sheet.revision}`}>
+      <TreatmentSheetEditor sheet={sheet} busy={busy}
+        canEdit={can("treatment.write")} canSign={can("treatment.sign")}
+        onSave={(data) => run(async () => {
+          updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
+            revision: sheet.revision, state: value(data, "state"), startedAt: instant(data, "startedAt"),
+            endedAt: instant(data, "endedAt"), terminationReason: value(data, "terminationReason") || null,
+            measurements: readMeasurements(data),
+          }));
+        })}
+        onSign={() => run(async () => {
+          updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}/sign`, "POST", { revision: sheet.revision }));
+        })} />
+    </div>}
+  </>;
+}
