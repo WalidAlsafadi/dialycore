@@ -63,7 +63,7 @@ const sections: Definition[] = [
   {
     key: "vascularAccess", title: "Vascular access history",
     columns: [column("Type", "accessType"), column("Site", "site"), column("Side", "side"), column("Primary", "isPrimary"),
-      column("Established", "establishedDate"), column("Ended", "endedDate")],
+      column("Established", "establishedDate"), { label: "Ended", render: (row) => row.endedDate ? show(row.endedDate) : "Current (not ended)" }],
   },
   {
     key: "appointments", title: "Appointment history",

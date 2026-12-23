@@ -1,62 +1,45 @@
-# Frontend handoff (branch `feature/frontend-spring`)
+# Frontend handoff (final, branch `feature/frontend-clinical-workflows`)
 
-Scope: React staff mode (`vite --mode staff`) against Spring Cloud Gateway on `127.0.0.1:8088`.
-The default mode (`App.tsx`, FastAPI) is unchanged and FastAPI is still required for it.
+Scope: React staff mode (`vite --mode staff`, or the production image) through Spring Cloud Gateway with
+relative `/api` calls. The default mode (`App.tsx`, FastAPI) is unchanged and still needs FastAPI.
+The branch contains the container work (`870a077`) and Reporting (`6982283`).
+For a presentation, see [FINAL_DEMO_WALKTHROUGH.md](FINAL_DEMO_WALKTHROUGH.md).
 
-## Assessment (Milestone A)
+## Screen inventory
 
-| Area | State |
-|---|---|
-| `App.tsx`, `pages/` (dashboard, patients, sessions, schedule, stats) | FastAPI through `services/api.ts`, numeric IDs and legacy shapes. Not portable to Spring by changing URLs. |
-| `components/ui`, `components/auth/BrandPanel` | Reused by staff mode. |
-| `services/staffApi.ts` | Spring staff client: memory-only tokens, refresh rotation. |
-| `pages/StaffWorkflow.tsx` | Was one screen (patients and treatment sheets); now the shell. |
+One sign-in, permission-aware navigation (`#/<section>`) and one selected patient shared by all sections.
+Permissions only hide controls; every service authorizes every request.
 
-## Implemented
+| Screen | Contents | APIs (under `/api`) | Permissions |
+|---|---|---|---|
+| Sign-in | Username and password; tokens kept in memory only | `identity/login`, `identity/refresh` | none |
+| Patients | Search, registration, sheet list | `patients` | `patient.read`, `patient.create` |
+| Treatment sheet (under Patients) | Create, measurements, prescription at start, complete, stop, sign and lock | `treatment-sheets[/{id}[/sign]]` | `treatment.read`, `.write`, `.sign` |
+| - Appointment and attendance | Link an appointment; delivery state | `schedule-occurrences`, `.../attendance-delivery` | `treatment.write`, `scheduling.read` |
+| - Vascular access | Select on a draft; snapshot after start | `vascular-accesses`, sheet `vascularAccessId` | `treatment.access.read`, `.use` |
+| - Treatment events | Complications and interventions | `.../complications`, `.../interventions` | `treatment.session-events.read`, `.record` |
+| Clinical record | Status and history | `patients/{id}/status`, `status-history` | `patient.lifecycle.read`, `.write` |
+| - | Allergies, conditions, surgery, emergency contact | `patients/{id}/allergies`, `allergy-status`, `medical-conditions`, `surgery-history`, `emergency-contact` | `patient.clinical.read`, `.write` |
+| - | Vascular access register, end, primary | `vascular-accesses` | `treatment.access.read`, `.approve`, `.manage` |
+| Prescriptions | Versions, issue, discontinue, nurse acknowledgment | `prescriptions` | `orders.read`, `.issue`, `.acknowledge` |
+| Medications | Catalog and variants; orders, discontinuation, substitution | `medications`, `medication-orders` | `orders.read`, `.issue`, `.catalog.submit`, `.catalog.approve` |
+| Scheduling | Rooms, capacity, recurring versions, appointments, outcomes, rescheduling | `schedule-rooms`, `recurring-schedules`, `schedule-occurrences`, `schedule-exceptions` | `scheduling.read`, `.book`, `.outcomes`, `.resources` |
+| Laboratory | Investigations, viral serology, cultures; corrections as new versions | `lab-investigations`, `viral-serologies`, `lab-cultures` | `laboratory.*`, `.serology.*`, `.culture.*` |
+| Reporting | Patient longitudinal report, monthly statistics, print preparation | `reports/...` | `reporting.patient.read`, `.unit.read`, `.export` |
+| Account security (staff name in header) | Active sessions, revoke | `identity/sessions` | any signed-in account |
 
-- **Shell:** one session, permission-aware navigation (`#/<section>`), one selected patient shared by sections.
-- **Client:** `staffApi.create()` sends an `Idempotency-Key` and reuses it while an outcome is unknown; a failed refresh returns to sign-in; 400/401/403/404/409/422/503/504 have readable messages, and server problem details are shown when present.
-- **Patients and treatment:** existing workflow; a draft can be started with an issued prescription version, and the recorded snapshot is shown.
-- **Prescriptions:** history, draft, new version, issue, discontinue (physician); personal acknowledgment (nurse).
-- **Medications:** catalog search, submission, activation; variants; patient orders, discontinuation, substitution.
-- **Scheduling:** rooms, capacity changes, recurring versions and slots, dated and one-off appointments, outcomes, explicit rescheduling, exception history.
-- **Laboratory:** investigations, viral serology, cultures with per-version susceptibility; corrections add versions. UNKNOWN and NEGATIVE are styled differently.
+Central Audit has ingestion endpoints only, so no audit screen exists. Identity has no staff-management API, so an
+administrator account sees a "no workspace" notice.
 
-Permissions only hide controls. Services authorize every request. The client grants nothing.
+## Important workflows
 
-## Verification
-
-| Check | Result |
-|---|---|
-| `npm run typecheck`, default and staff builds (Windows) | Passed |
-| Milestone A: nurse sign-in, register, search, new sheet, save draft, 422 on start without prescription, sign-out. Native jars and PostgreSQL | Passed |
-| Milestones B, C, D in the built-in browser against Docker Compose (Docker Desktop, 2026-12-23) | Passed, details below |
-| `scripts/staff-browser-check.mjs`, FastAPI mode in a browser | Not run |
-
-The Compose run used project `dialycore-fe` with the `staff`, `orders`, `scheduling` and `laboratory` overlays,
-built from this branch. Ports were moved to 18088, 18761, 18888 and 3001 with temporary override files, because
-`dialycore-phase3` was running on the usual ones. Records were synthetic. Catalog, scheduling and laboratory
-permissions were fixture grants in that project's disposable Identity database.
-
-- **B:** prescription draft, issue, new version supersedes, discontinue; acknowledgment; a mismatched target weight
-  is rejected; linked start takes the prescribed weight and records the snapshot; complete, sign and lock.
-  Medication and variant submission, activation, two orders, substitution, discontinuation.
-- **C:** room, weekly Monday and Wednesday schedule, dated occurrences, Monday Missed stays Missed after Wednesday
-  Attended, explicit replacement, full room returns 409, capacity change then booking, cancellation with reason,
-  schedule replacement creating version 2.
-- **D:** investigation, serology and culture record and correction; UNKNOWN and NEGATIVE styled differently;
-  replaced versions retained; each culture version keeps its own susceptibility; a stopped Laboratory service
-  shows the 503 message without signing out.
-
-Found and fixed: the culture correction form prefilled the previous report time. It now requires a new one, as the
-other correction forms do.
-
-Not exercised: session expiry (401), a 403 from a service, idempotent retry after a lost response, catalog
-deactivation, linking a sheet to an appointment.
-
-`@types/react` and `@types/react-dom` are now development dependencies, so JSX and component props are checked.
-`strict` is not enabled in `tsconfig.json` (it never was). `tsc --noEmit --strict` reports 17 errors, all in the
-legacy `pages/PatientDetails.tsx`.
+- **Treatment:** physician issues a prescription; nurse acknowledges that version, creates a sheet, selects a
+  vascular access, links the appointment, starts with the issued version (attendance is delivered to Scheduling),
+  records events, completes, signs and locks.
+- **History is kept:** rescheduling creates a replacement appointment; laboratory corrections add versions; a
+  started sheet keeps its prescription and access snapshots.
+- **Errors:** 401 returns to sign-in; 403, 409, 422, 500, 503 and 504 show a message (the server's detail when
+  present), scrolled into view. A create with an unknown outcome is retried with the same `Idempotency-Key`.
 
 ## Production container
 
@@ -82,6 +65,10 @@ Browser -> Nginx (this image) -> `gateway:8088` -> services. The browser only ca
 docker build -t dialycore-frontend ./frontend
 docker run --rm dialycore-frontend nginx -t
 ```
+
+Run `npm ci`, `npm run typecheck`, `npm run build` and `npm run build -- --mode staff` to check the sources.
+The integration deployment runs this image as `dialycore-frontend:latest`, so any local build under that name is
+what its next restart uses. Tag experiments differently.
 
 Compose service (the backend owns the Compose files; context relative to `microservices/`):
 
@@ -117,7 +104,7 @@ The selected patient has a "Patient report" link.
 | Monthly unit statistics | `GET /api/reports/unit/monthly/{YYYY-MM}` | `reporting.unit.read` |
 | Print preparation | `POST .../print` on either report | also `reporting.export` |
 
-There is no `reporting.read` permission. None of these is seeded for demo accounts.
+There is no `reporting.read` permission. These are granted to the demo nurse only with `full_stack.py start --demo-reporting`.
 
 - Section statuses AVAILABLE, FORBIDDEN, UNAVAILABLE and NOT_IMPLEMENTED are worded differently. Missing values
   read "Not recorded" or "Unavailable", never zero, and chart lines break instead of dropping.
@@ -169,8 +156,12 @@ a phone-width layout, and PDFs printed by headless Edge. Not tested: other brows
 access end date; late entries after signing; changing or removing an appointment link; retrying a FAILED
 delivery; clearing recorded allergies; a staff directory (other staff show as a short ID).
 
-**Remaining UI limitations:** a sheet cannot yet select a vascular access for the treatment
-(`vascularAccessId`, `treatment.access.use`); lists load 100 rows at a time; event times are entered to the minute.
+**Vascular access on a sheet:** selected on a draft (not in the "New treatment sheet" button itself). Only the
+patient's current accesses established on or before today are offered. The service refuses another patient's or
+an ended access (422). A selection can be replaced but not removed, because the API treats a missing value as
+"keep". The sheet shows the snapshot stored at start, even after the access ends.
+
+**Remaining UI limitations:** lists load 100 rows at a time; event times are entered to the minute.
 
 **Verification (Docker Desktop, 2026-12-23)**
 - `npm ci`, typecheck, default build, staff build and the production image build.
@@ -187,8 +178,7 @@ delivery; clearing recorded allergies; a staff directory (other staff show as a 
     administrator denial, revoked session refused (401).
 - Not tested: CONFLICT and FAILED delivery states (the screen text is untested), duplicate delivery at the
   workload protocol level, a second browser. No mocked responses were used.
-- The shared deployment assigns none of the lifecycle, clinical, access or session-event permissions, so those
-  screens stay hidden or refused there until they are granted.
+- Which of these screens an account sees depends on its grants; see "Shared deployment" below.
 
 ## Backend gaps (no backend code changed)
 
@@ -198,8 +188,48 @@ delivery; clearing recorded allergies; a staff directory (other staff show as a 
 | No staff directory | Other staff appear as a shortened UUID. |
 | No room-and-date occupancy or appointment listing | "Capacity overview" shows machine counts and capacity changes, not bookings per room. |
 | No discovery of which overlays are enabled | A section can be visible while its service is absent; requests then fail with an error. |
-| Demo seeds grant no catalog, scheduling or laboratory permission | Those screens are hidden or read-only for seeded accounts. |
+| Demo accounts hold no reporting permission by default | Reporting is hidden until `--demo-reporting` is used. |
+| A selected vascular access cannot be cleared | A draft keeps some access once one is chosen. |
 
 ## Not covered by the UI
 
-Audit queries, prescription deviations and amendments have no screen. See the limitations in the sections above.
+Audit queries, staff administration, prescription deviations and amendments have no screen. Allergy and surgery
+correction, access end-date correction, late event entries, changing an appointment link, retrying a failed
+attendance delivery and patient-specific access control (ABAC) do not exist in the backend.
+
+## Final verification (Docker Desktop, 2026-12-23)
+
+**Builds:** `npm ci`, typecheck, default build, staff build, production image build and
+`scripts/public_release_check.py`.
+
+**Isolated backend** (project `dialycore-fe`, own volumes, integration backend sources as of `a9a2e51`, synthetic
+records, test-only grants), driven through the production image in headless Edge:
+
+| Workflow | Result |
+|---|---|
+| A registration, search, allergy, condition | Passed |
+| B recurring schedule and revision, appointment, explicit reschedule keeps the original | Passed |
+| C prescription, acknowledgment, access selection and change, appointment link, start, attendance delivered, events, sign and lock, snapshot after the access ended | Passed; the first link attempt returned 503 and a later run linked |
+| D catalog submission, activation, order, discontinuation, course history | Passed |
+| E numeric, UNKNOWN then NEGATIVE correction, culture and susceptibility versions | Passed |
+| F patient report, histories, monthly statistics, print preparation, browser PDF | Passed on retry; the first request after start-up returned 503 (audit not acknowledged) |
+| G list sessions, revoke others, revoked browser returns to sign-in, self sign-out | Passed |
+| Administrator denial; physician has no access selector; 375 px width on all sections | Passed |
+| Another patient's access (on create and save) and an ended access | Refused with 422 |
+
+**Shared deployment** (`dialycore`, read-only): this build ran in a temporary container on its network; the three
+demo accounts signed in, opened their menus for the synthetic patient `DEMO-HOSP-942100` without errors and signed
+out. No clinical records were written. The frontend served on `localhost:3000` is still the older image.
+Grants observed: the nurse has treatment, session-event, access read/use, scheduling, laboratory and catalog
+submission; the physician has lifecycle and clinical write, access approve/manage, prescribing and corrections;
+neither has reporting.
+
+**Not tested:** CONFLICT and FAILED delivery states, browsers other than Edge and the built-in browser, paper
+printing, `scripts/staff-browser-check.mjs` (it starts a sheet without a prescription, which the full deployment
+refuses, and needs ports the shared deployment holds), the legacy FastAPI mode in a browser.
+
+## Remaining dependencies
+
+1. Merge this branch into `feature/full-compose-integration` and rebuild only the frontend image there.
+2. Decide whether demo accounts get reporting (`--demo-reporting`).
+3. Backend items listed under "Not covered by the UI".
