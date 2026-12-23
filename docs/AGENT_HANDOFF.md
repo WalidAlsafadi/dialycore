@@ -80,7 +80,7 @@ Clinical and security rules:
 **Owner: Codex. Reviewer: ChatGPT.**
 
 1. Fetch the latest `origin/feature/full-compose-integration` (including this handoff-file commit).
-2. Rebase or otherwise synchronize `feature/final-demo-rbac` onto that latest integration branch. Preserve both RBAC commits and all eight changed files.
+2. Rebase or otherwise synchronize `feature/final-demo-rbac` onto that latest integration branch. Preserve both RBAC commits and all nine changed files.
 3. Resolve conflicts carefully, especially in `.github/workflows/phase3.yml` and `docs/IMPLEMENTATION_PROGRESS.md`. Do not discard the frontend merge or integration work.
 4. Re-run the relevant Python demo tests, RBAC dry-run, Maven/Compose workflow, and staff/security checks.
 5. Push the synchronized branch and open a PR targeting `feature/full-compose-integration`, **not** `main`.
@@ -211,3 +211,52 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 **Deployment impact** Synchronization and local testing left shared containers, volumes, synthetic fixtures, credentials and default permission assignments intact. Linux Compose ran in isolated CI.
 
 **PR and next action** Review [PR #5](https://github.com/WalidAlsafadi/dialycore/pull/5), targeting `feature/full-compose-integration`. Merge approval remains with Walid. The shared workstation still needs the frontend-only refresh and integrated browser rehearsal after review. Reporting remains opt-in and patient-specific ABAC remains pending.
+
+### Agent update — 2026-12-23, finalization (UTC+02:00)
+
+**Agent:** Claude, now the primary full-stack agent. This supersedes the role table in section 6 and the Step 1 and 2 plan above; PR #5 is merged as `7f3e9cf`.
+
+**Task:** Submission readiness. Checklist and findings: [SUBMISSION_FINALIZATION.md](SUBMISSION_FINALIZATION.md).
+
+**Branch and commit:** `chore/submission-readiness-claude`, local only, not pushed. Worktree `dialycore-finalize`. Use `git log` for the tip.
+
+**Files changed:** demonstration tooling and new `demo_guard.py` and `integration_check.py`; Identity migration `V15`; Compose project/port parameters and restart policies; `phase3.yml`; README and documentation.
+
+**Commands and tests:** Maven `verify` in `maven:3.9.11-eclipse-temurin-21`: BUILD SUCCESS, 70 tests, 0 failures. Identity and Patient migrations plus the guard, grant, DENY, revoke and audit SQL passed against a throwaway PostgreSQL 16 container. Python tooling tests 23 passed. Frontend typecheck and build passed. `npm audit` 0 vulnerabilities. Compose configuration validated. Release check passed.
+
+**Results:** `integration_check.py` not yet run, so the new guard, grant, session, outage and idempotency paths are unproven against a real stack.
+
+**Evidence type:** Local build, unit tests and a single-database SQL check. No full-stack run.
+
+**Container, database, or synthetic-data impact:** None on the `dialycore` or `dialycore-phase3` projects.
+
+**Known issues or limitations:** An existing deployment must be rebuilt and marked with `demo_guard.py mark --local-demo` before demonstration grants or seeding work again.
+
+**Next exact action:** Run `integration_check.py` against an isolated project (about 4 GB of free Docker memory), or push and open a PR so CI runs it. Fix what it finds, then rehearse [DEMONSTRATION.md](DEMONSTRATION.md). Remaining checklist items: R1 to R7, T1, T2, M2.
+
+**Approval required:** Push of this branch; stopping `dialycore-phase3` if the isolated check runs locally.
+
+### Agent update — 2026-12-23, full-stack check (UTC+02:00)
+
+**Agent:** Claude.
+
+**Task:** Run the isolated integration check.
+
+**Branch and commit:** `chore/submission-readiness-claude`, local only. Code tested: `8e4c382`.
+
+**Files changed:** This document and `SUBMISSION_FINALIZATION.md`.
+
+**Commands and tests:** `DIALYCORE_PROJECT=dialycore-itest DIALYCORE_FRONTEND_PORT=3100 python -B microservices/scripts/integration_check.py <home>/.dialycore-itest/config`, with `JAVA_HOME` set.
+
+**Results:** Passed, exit 0, first run. Seeding and replay with no new writes; grant, explicit deny and revoke; concurrent primary access; Scheduling outage; reporting with temporary grants removed; interrupted-grant recovery; same-key idempotency for rooms, treatment sheets, medical conditions, prescriptions and laboratory investigations; rollback and restart. This supersedes the "not yet run" notes above.
+
+**Evidence type:** Full stack, local Docker Desktop on Windows. Not CI.
+
+**Container, database, or synthetic-data impact:** `dialycore-itest` containers are stopped; its 7 volumes, its images and its configuration directory are kept. `dialycore-phase3` was stopped with the user's approval and restarted; all 7 containers are healthy. Starting all seven at once made four exit because Config Server was not ready; they were then started in order. `dialycore` stayed at 19 healthy.
+
+**Known issues or limitations:** CI and browser workflows have not run on this branch. The demonstration has not been rehearsed.
+
+**Next exact action:** Push the branch and open a PR so CI runs, then rehearse [DEMONSTRATION.md](DEMONSTRATION.md) (M2).
+
+**Approval required:** Push and PR.
+

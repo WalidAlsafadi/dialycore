@@ -58,6 +58,20 @@ Use `demo-nurse`, `demo-physician` or `demo-admin`. Read the matching `DEMO_*_PA
 
 Reporting defaults to unassigned. Explicit `--demo-reporting` grants only `demo-nurse` the `reporting.patient.read`, `reporting.unit.read` and `reporting.export` overrides. Owner permissions still apply. Both options retain existing explicit denies. Omitting an option on future startups leaves the stored overrides in place.
 
+## Upgrading a deployment created before the synthetic marker
+
+Rebuild and start so that Identity applies its new migration, then mark the deployment once after reviewing that it
+holds synthetic data only. Until then, `--demo-permissions`, `--demo-reporting` and the demonstration scripts refuse
+to write. [Synthetic environment guard](../docs/DEMO_DATA_AND_RBAC.md#synthetic-environment-guard)
+
+```powershell
+python microservices/scripts/full_stack.py start
+```
+
+```powershell
+python microservices/scripts/demo_guard.py mark --local-demo
+```
+
 ## Health and logs
 
 ```powershell

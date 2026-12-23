@@ -15,10 +15,13 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import NAMESPACE_URL, uuid5
 
+import demo_guard
+import full_stack
 from full_stack import ROOT, compose, config_dir, local_docker, tool
 
 
-ORIGIN = "http://127.0.0.1:3000"
+ORIGIN = f"http://127.0.0.1:{full_stack.FRONTEND_PORT}"
+SESSION_FILE = "demo-sessions.json"
 DATASET = "dialycore-academic-cohort-v1"
 LABEL = "Synthetic academic demonstration"
 ROLES = {"nurse": ("demo-nurse", "NURSE"), "physician": ("demo-physician", "PHYSICIAN"),
@@ -31,9 +34,12 @@ class RefuseRedirects(HTTPRedirectHandler):
 
 
 class LocalApi:
-    def __init__(self, credentials):
+    def __init__(self, credentials, journal=None):
         self.credentials = credentials
         self.sessions = {}
+        # Session identifiers only, never tokens. A later run revokes what an interrupted run left open.
+        self.journal = journal
+        self.opened = json.loads(journal.read_text(encoding="utf-8")) if journal and journal.is_file() else []
         self.http = build_opener(ProxyHandler({}), RefuseRedirects())
 
     def request(self, path, token=None, method="GET", body=None, key=None):
@@ -63,6 +69,37 @@ class LocalApi:
         })
         expect(status, 200, f"sign-in for {username}")
         self.sessions[actor] = result
+        self.opened.append([actor, result["staff"]["sessionId"]])
+        self._record()
+
+    def _record(self):
+        if self.journal:
+            self.journal.write_text(json.dumps(self.opened), encoding="utf-8")
+
+    def close(self):
+        """Revoke every session this tooling opened and confirm that its token stopped working."""
+        failures = []
+        for actor in sorted({actor for actor, _ in self.opened}):
+            try:
+                # A fresh sign-in avoids depending on an access token that may have expired.
+                self.login(actor)
+                current = self.sessions[actor]["staff"]["sessionId"]
+                pending = {session for owner, session in self.opened if owner == actor}
+                # The session in use is revoked last, because it authorizes the other revocations.
+                for session in sorted(pending, key=lambda item: item == current):
+                    status = self.request(f"/api/identity/sessions/{session}/revoke",
+                                          self.sessions[actor]["accessToken"], "POST")[0]
+                    if status not in (204, 404):
+                        raise RuntimeError(f"Revocation returned HTTP {status}")
+                expect(self.request("/api/identity/me", self.sessions[actor]["accessToken"])[0], 401,
+                       f"revoked {actor} session")
+                self.opened = [entry for entry in self.opened if entry[0] != actor]
+                del self.sessions[actor]
+                self._record()
+            except (RuntimeError, OSError) as failure:
+                failures.append(f"{actor}: {failure}")
+        if failures:
+            raise RuntimeError("Some tooling sessions remain open and will be retried next run. " + "; ".join(failures))
 
     def call(self, actor, path, method="GET", body=None, key=None, expected=200):
         token = self.sessions[actor]["accessToken"] if actor else None
@@ -80,6 +117,48 @@ class LocalApi:
 def expect(actual, expected, operation):
     if actual != expected:
         raise RuntimeError(f"{operation} returned HTTP {actual}, expected {expected}")
+
+
+def verify_identities(api, accounts):
+    """Check each signed-in account against the database row, its role and its expected privileges."""
+    profiles = {}
+    for actor, (username, role) in ROLES.items():
+        api.login(actor)
+        profile = api.call(actor, "/api/identity/me")
+        account = accounts[username]
+        permissions = set(profile["permissions"])
+        if (profile["staffId"] != account["staffId"] or profile["displayName"] != account["displayName"]
+                or profile["roles"] != [role] or not account["active"]):
+            raise RuntimeError(f"Unexpected synthetic identity for {username}.")
+        if actor == "admin" and permissions != {"identity.staff.manage"}:
+            raise RuntimeError("The synthetic administrator holds more than Identity management.")
+        if actor != "admin" and ("identity.staff.manage" in permissions or "scheduling.attendance.confirm" in permissions):
+            raise RuntimeError(f"Unexpected administrative or workload permission for {username}.")
+        profiles[actor] = profile
+    return profiles
+
+
+@contextmanager
+def connect(directory):
+    """Yield an authenticated API for a verified synthetic deployment, then revoke its sessions."""
+    docker = tool("docker")
+    local_docker(docker)
+    port = compose(docker, directory, "--profile", "browser", "port", "frontend", "8080", capture=True)
+    if port != f"127.0.0.1:{full_stack.FRONTEND_PORT}":
+        raise RuntimeError(f"The {full_stack.PROJECT} frontend does not own the expected loopback port.")
+    demo_guard.require_synthetic(docker, directory)
+    accounts = demo_guard.require_synthetic_accounts(docker, directory)
+    # Temporary grants left by an interrupted verification are removed before anything else happens.
+    recovered = demo_guard.revoke(docker, directory, temporary_only=True)
+    if recovered:
+        print(f"Removed {len(recovered)} temporary grants left by an earlier interrupted run.", flush=True)
+    config = dict(line.split("=", 1) for line in (directory / "stack.env").read_text(encoding="utf-8").splitlines()
+                  if "=" in line)
+    api = LocalApi({actor: config[f"DEMO_{actor.upper()}_PASSWORD"] for actor in ROLES}, directory / SESSION_FILE)
+    try:
+        yield docker, api, verify_identities(api, accounts)
+    finally:
+        api.close()
 
 
 @contextmanager
@@ -569,24 +648,7 @@ def main():
         if not args.local_demo:
             parser.error("--apply and --verify require --local-demo")
         directory = config_dir(args.config_dir)
-        docker = tool("docker")
-        local_docker(docker)
-        port = compose(docker, directory, "--profile", "browser", "port", "frontend", "8080", capture=True)
-        if port != "127.0.0.1:3000":
-            raise RuntimeError("The local dialycore frontend does not own the expected loopback port.")
-        config = dict(line.split("=", 1) for line in (directory / "stack.env").read_text(encoding="utf-8").splitlines()
-                      if "=" in line)
-        api = LocalApi({actor: config[f"DEMO_{actor.upper()}_PASSWORD"] for actor in ROLES})
-        with locked_manifest(directory) as path:
-            profiles = {}
-            for actor, (_, role) in ROLES.items():
-                api.login(actor)
-                profile = api.call(actor, "/api/identity/me")
-                if profile["roles"] != [role]:
-                    raise RuntimeError(f"Unexpected role assignment for {actor}.")
-                profiles[actor] = profile
-            if set(profiles["admin"]["permissions"]) != {"identity.staff.manage"}:
-                raise RuntimeError("Unexpected system administrator capabilities.")
+        with locked_manifest(directory) as path, connect(directory) as (_, api, profiles):
             api.call("admin", "/api/patients", expected=403)
             api.call(None, "/api/patients", expected=401)
             seed = Seeder(api, path, profiles)

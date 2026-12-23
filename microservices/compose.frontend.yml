@@ -1,18 +1,50 @@
 # Last overlay for the unified deployment. The academic fallback keeps its original ports.
 services:
+  identity-service:
+    restart: unless-stopped
+  patient-service:
+    restart: unless-stopped
+  treatment-service:
+    restart: unless-stopped
+  orders-service:
+    restart: unless-stopped
+  scheduling-service:
+    restart: unless-stopped
+  laboratory-service:
+    restart: unless-stopped
+  audit-service:
+    restart: unless-stopped
+  identity-db:
+    restart: unless-stopped
+  patient-db:
+    restart: unless-stopped
+  treatment-db:
+    restart: unless-stopped
+  orders-db:
+    restart: unless-stopped
+  scheduling-db:
+    restart: unless-stopped
+  laboratory-db:
+    restart: unless-stopped
+  audit-db:
+    restart: unless-stopped
   config-server:
+    restart: unless-stopped
     ports: !reset []
   discovery-server:
+    restart: unless-stopped
     ports: !reset []
   gateway:
+    restart: unless-stopped
     ports: !reset []
   reporting-service:
+    restart: unless-stopped
     depends_on:
       audit-service:
         condition: service_healthy
   frontend:
     profiles: [browser]
-    image: dialycore-frontend:latest
+    image: ${DIALYCORE_FRONTEND_IMAGE:-dialycore-frontend:latest}
     build:
       context: ../frontend
       dockerfile: Dockerfile
@@ -21,7 +53,7 @@ services:
       gateway:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3000:8080"
+      - "127.0.0.1:${DIALYCORE_FRONTEND_PORT:-3000}:8080"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]

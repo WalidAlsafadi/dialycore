@@ -1,142 +1,145 @@
 # DialyCore
 
-Expert-informed, open-source hemodialysis unit records and workflow management.
-
-DialyCore is a full-stack reference application that turns complex dialysis-unit documentation needs into a clear, role-aware web workflow. It covers patient records, recurring schedules, treatment sessions, doctor orders, medications, investigations, vascular access, serology, and unit-level analytics.
-
-[Explore the live read-only demo](https://dialycore.vercel.app)
-
-The product requirements and workflow model were shaped with input from professionals familiar with hemodialysis-unit operations. They are not arbitrary software assumptions. DialyCore still remains a reference implementation—not a certified clinical system—and every real-world adaptation requires local clinical, regulatory, privacy, and security validation.
+Hemodialysis unit records and workflow management, built as Spring Boot microservices with a React staff client.
 
 > [!IMPORTANT]
-> The bundled generator creates entirely fictional demonstration data. It does not anonymize, transform, or sample real records. All identities and clinical records are synthetic; any resemblance to real people is coincidental.
+> This is an academic implementation that uses synthetic data only. It is not a certified medical device, gives no
+> medical advice and makes no compliance or production-readiness claim.
 
-## What the project demonstrates
+## Problem
 
-- Domain discovery translated into documented workflows and a relational data model
-- Role-aware administrator, doctor, nurse, and read-only guest experiences
-- Typed React UI backed by a JWT-authenticated FastAPI service
-- Deterministic generation of a connected 300-patient demonstration environment
-- Privacy-by-design release safeguards that prohibit real or derived healthcare data
-- Responsive interfaces for patient, schedule, session, and unit-statistics workflows
-- Containerized local setup and automated backend, type, build, and release checks
+A dialysis unit repeats the same treatment for the same patients several times a week. It has to coordinate room
+capacity, physician prescriptions, nurse acknowledgment, per-session measurements, vascular access, medication and
+laboratory history, and be able to show later who recorded what. Paper and spreadsheets lose that history and
+overwrite corrections.
 
-## Capabilities
+## Objectives
 
-- Arabic patient-name and locality support
-- Recurring schedules by day, room, and period
-- Pre/post dialysis observations, weights, timing, machine parameters, and notes
-- Doctor orders, long-term medication lists, and in-session administrations
-- Laboratory history, viral serology, analyses, cultures, anticoagulation, and access history
-- Session signatures, audit activity, dashboards, trends, and unit statistics
-- Visibly fictional identifiers and a reproducible synthetic dataset
+- Keep clinical history. Records are corrected by new versions or status changes, not deleted.
+- Separate duties by permission: administration, physician and nurse actions are distinct.
+- Give each service ownership of its own data, and communicate only through APIs.
+- Stay reproducible on one laptop with Docker Compose.
 
-## Architecture and stack
+## Features
 
-The React browser client calls a FastAPI JSON API. SQLAlchemy maps the domain model to SQLite for local development and demonstration. The generated database is runtime state and is never committed.
+- Patient registration, search, lifecycle status with history, conditions, allergies, surgeries, emergency contact
+- Treatment sheets with revision checks, nurse sign-and-lock, complications, interventions and vascular access
+- Versioned prescriptions with per-nurse acknowledgment; medication catalog, variants and orders
+- Recurring schedules, room capacity with date overrides, missed, cancelled and rescheduled appointments
+- Laboratory, viral serology and culture results with versioned corrections
+- Patient and monthly unit reports that fail closed when audit cannot be recorded
+- Staff sign-in with rotating refresh tokens and per-device revocation
 
-- Frontend: React 18, TypeScript, Vite, Tailwind CSS, Recharts
-- Backend: Python 3.11+, FastAPI, Pydantic, SQLAlchemy
-- Authentication: JWT with bcrypt password hashes
-- Development database: SQLite
-- Containers: Docker Compose with a named volume for generated demo data
+## Technology
 
-See the [architecture overview](docs/architecture/overview.md), [expert-informed requirements](docs/requirements/README.md), [workflow](docs/requirements/workflow.md), [roles](docs/requirements/roles-permissions.md), and [API contract](docs/api/contract.md).
+| Area | Choice |
+|---|---|
+| Services | Java 21, Spring Boot 4.0.10, Spring Cloud 2025.1.5 |
+| Platform | Spring Cloud Gateway, Config Server, Eureka |
+| Data | PostgreSQL 16, one database per owning service, Flyway |
+| Client | React 18, TypeScript, Vite, Tailwind CSS, served by Nginx |
+| Delivery | Docker Compose, GitHub Actions |
 
-## Quick start
+## Architecture
 
-### Prerequisites
-
-- Python 3.11 or newer
-- Node.js 20 or newer and npm
-- Optional: Docker with Compose
-
-### Backend
-
-From the repository root on PowerShell:
-
-```powershell
-cd backend
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
-Copy-Item .env.example .env
-python generate_demo_data.py --patients 300 --seed 2026
-uvicorn app.main:app --reload
+```mermaid
+flowchart LR
+  B[Browser] --> N[Nginx and React<br/>127.0.0.1:3000]
+  N -->|/api| G[API Gateway]
+  G --> I[Identity] & P[Patient] & T[Treatment] & S[Scheduling] & O[Orders] & L[Laboratory] & R[Reporting]
+  R -->|audit receipt| A[Audit]
+  T -->|audit events| A
 ```
 
-On macOS/Linux, activate with `source .venv/bin/activate` and copy the environment example with `cp .env.example .env`.
+| Service | Responsibility | Database |
+|---|---|---|
+| Identity | Accounts, roles, permission overrides, device sessions, workload certificates | `dialycore_identity` |
+| Patient | Demographics, lifecycle, clinical background | `dialycore_patient` |
+| Treatment | Treatment sheets, signature, session events, vascular access | `dialycore_treatment` |
+| Scheduling | Rooms, capacity, recurrence, appointments | `dialycore_scheduling` |
+| Orders | Prescriptions, acknowledgments, medication catalog and orders | `dialycore_orders` |
+| Laboratory | Investigations, serology, cultures | `dialycore_laboratory` |
+| Audit | Append-only central audit events | `dialycore_audit` |
+| Reporting | Read-only composition through owner APIs | none |
 
-The API is available at `http://localhost:8000`; interactive documentation is at `http://localhost:8000/docs`.
+Details: [architecture](docs/ARCHITECTURE.md), [database design](docs/DATABASE_DESIGN.md),
+[API](docs/API_DOCUMENTATION.md), [security](docs/SECURITY.md).
 
-### Frontend
+## Authentication and authorization
 
-In another terminal:
+Identity issues five-minute RS256 access tokens and rotating refresh tokens tied to a device session of up to
+eight hours. Every business service re-reads the caller's current permissions on each request, so revocation and
+permission changes apply immediately. Permissions come from roles plus per-account overrides, and an explicit deny
+wins. The system administrator has no clinical permission.
 
-```powershell
-cd frontend
-npm ci
-Copy-Item .env.example .env.local
-npm run dev
-```
+## Run it
 
-Open `http://localhost:3000`.
+Prerequisites: Docker Desktop with Linux containers (or Docker Engine) with Compose v2.40 or later, about 8 GiB of
+memory for Docker, Python 3.10 or later, OpenSSL, a JDK with `keytool`, and Bash. On Windows, Git for Windows
+provides Bash and OpenSSL.
 
-### Docker
-
-```powershell
-docker compose -f infra/docker/docker-compose.yml up --build
-```
-
-Compose generates the demo database on its named volume the first time it starts.
-
-## Explore the demo
-
-The Login page provides **Explore the Demo** with no username or password. It creates a read-only guest session so visitors can browse dashboards, patients, schedules, sessions, and clinical history without changing data. Set `ENABLE_DEMO_GUEST=false` to disable passwordless access.
-
-For local testing, the generator also creates three staff accounts. All use the local-only password `DialyCoreDemo!2026`.
-
-| Role | Email |
-| --- | --- |
-| Administrator | `admin@demo.dialycore.local` |
-| Doctor | `doctor@demo.dialycore.local` |
-| Nurse | `nurse@demo.dialycore.local` |
-
-These credentials are intentionally obvious demonstration fixtures. Never reuse them for an internet-facing deployment.
-
-For an internet-facing synthetic demonstration, enable `PUBLIC_DEMO_MODE=true`.
-That server-side mode disables staff password login, administrator access, and
-all mutations while retaining the read-only guest flow.
-
-## Synthetic demo dataset
+First start, from the repository root:
 
 ```powershell
-cd backend
-python generate_demo_data.py --patients 300 --seed 2026
+python microservices/scripts/full_stack.py start --initialize --demo-permissions
 ```
 
-The command safely recreates only `backend/dialycore_demo.db`. The default anchor date is `2026-09-01`, so a given seed produces repeatable records; pass `--anchor-date YYYY-MM-DD` to choose another deterministic reference date.
-
-The generator independently authors patients, schedules, sessions, observations, doctor orders, medications, administrations, signatures, labs, analyses, cultures, dry-weight histories, serology, anticoagulation, access histories, users, and audit events. Values are software demonstration fixtures, not a clinical simulation or decision-support dataset.
-
-## Roles and current limits
-
-- Administrator: application access plus user-administration APIs
-- Doctor: clinical workflows and unit statistics
-- Nurse: patient, schedule, and dialysis-session workflows; unit statistics are hidden
-- Guest visitor: passwordless read-only access to demonstration records
-
-This is a demonstration authorization model. Frontend visibility is not a security boundary, and fine-grained staff permissions remain deployment work. See the documented [role model](docs/requirements/roles-permissions.md).
-
-## Quality checks
-
-Run the complete local verification from the repository root:
+Then open `http://localhost:3000`. Initialization generates passwords, signing keys and certificates into a private
+directory outside the repository (`%LOCALAPPDATA%\DialyCore`, or `~/.config/DialyCore` on Linux). No environment
+file needs to be written by hand. Stop and restart with:
 
 ```powershell
-npm run check
+python microservices/scripts/full_stack.py stop
 ```
 
-This runs backend tests, the TypeScript check, the production frontend build, and the public-release candidate scanner.
+```powershell
+python microservices/scripts/full_stack.py start --no-build
+```
+
+See [deployment](docs/DEPLOYMENT.md) for upgrades, backup and troubleshooting.
+
+## Synthetic demonstration accounts
+
+| Account | Role |
+|---|---|
+| `demo-nurse` | Nurse |
+| `demo-physician` | Physician |
+| `demo-admin` | System administrator (identity only) |
+
+Passwords are generated per deployment. Read `DEMO_NURSE_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD` and
+`DEMO_ADMIN_PASSWORD` privately from `stack.env` in the configuration directory.
+
+## Demonstration data
+
+[Demo data and permissions](docs/DEMO_DATA_AND_RBAC.md) seeds 32 fictional patients through the real APIs and
+adds the clinical grants. The [walkthrough](docs/DEMONSTRATION.md) lists what to show.
+
+## Tests
+
+[Testing](docs/TESTING.md) lists every command. The short version:
+
+```powershell
+mvn -B -ntp -f microservices/pom.xml verify
+```
+
+```powershell
+python -B -m unittest discover -s microservices/scripts -p "test_*.py"
+```
+
+## Known limitations
+
+- No staff or permission administration screen or API. Demonstration grants are applied by a local script.
+- No audit search screen or API. Only Treatment changes and Reporting reads reach the central audit store; other
+  services keep their audit records locally.
+- No patient-specific access control, MFA, login throttling or idle sign-out.
+- No TLS between the browser and Nginx. The deployment is bound to loopback.
+- Patient reactivation, medication administration records, dialysis adequacy and server-side PDF are not built.
+- FHIR alignment is a future objective.
+
+## Repository layout
+
+[Repository structure](REPO_STRUCTURE.md). The earlier FastAPI application and its
+[public read-only demo](https://dialycore.vercel.app) are described in [docs/LEGACY_APPLICATION.md](docs/LEGACY_APPLICATION.md).
 
 ## Privacy and public-release policy
 
@@ -157,22 +160,6 @@ To publish without inherited private history, follow [Creating the clean public 
 Issues and pull requests are welcome. Good first areas include test coverage, accessibility, documentation, localization, UI consistency, and safe deployment tooling. Clinical-workflow changes should explain their domain basis and must never include real records.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before contributing.
-
-## Security and deployment
-
-- Configure a long random `JWT_SECRET`; startup fails without one when `APP_ENV=production`.
-- Restrict `CORS_ORIGINS` to exact trusted frontend origins.
-- Replace demo accounts and disable guest access unless the deployment contains synthetic public-demo data only.
-- Add reviewed migrations, production persistence, backups, monitoring, audit retention, and disaster recovery.
-- Complete local clinical, privacy, security, regulatory, and accessibility reviews.
-
-For the constrained public synthetic demo, see
-[Public demo deployment](docs/deployment/public-demo.md). Vercel serves the
-frontend while Render runs the read-only API and rebuilds the fictional SQLite
-dataset on every start. This profile is intentionally separate from the
-requirements of a real clinical deployment.
-
-DialyCore is not a certified medical device, is not medical advice, and makes no compliance or production-readiness claim.
 
 ## License
 
