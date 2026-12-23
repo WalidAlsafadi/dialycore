@@ -5,6 +5,7 @@ import { Allergies } from "./Allergies";
 import { EmergencyContact } from "./EmergencyContact";
 import { Conditions, Surgeries } from "./History";
 import { Lifecycle, type PatientStatus } from "./Lifecycle";
+import { VascularAccess } from "./VascularAccess";
 
 function PatientRecord(props: PatientViewProps) {
   const [status, setStatus] = useState<PatientStatus | null | undefined>(undefined);
@@ -20,6 +21,9 @@ function PatientRecord(props: PatientViewProps) {
       <Surgeries {...props} />
       <EmergencyContact {...props} />
     </> : <p className={panel}>Allergies, conditions, surgeries and contact require the clinical record permission.</p>}
+    {can("treatment.access.read")
+      ? <VascularAccess {...props} status={status} />
+      : <p className={panel}>Vascular access history requires the access read permission.</p>}
   </>;
 }
 
