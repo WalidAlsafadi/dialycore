@@ -70,15 +70,15 @@ export class StaffApi {
   }
 
   /**
-   * POST with an Idempotency-Key. The key is reused while the outcome of an identical submission
+   * POST (or PATCH) with an Idempotency-Key. The key is reused while the outcome of an identical submission
    * is unknown (network failure or 5xx), so retrying cannot record it twice.
    */
-  async create<T>(path: string, body: unknown): Promise<T> {
-    const submission = `${path} ${JSON.stringify(body)}`;
+  async create<T>(path: string, body: unknown, method = "POST"): Promise<T> {
+    const submission = `${method} ${path} ${JSON.stringify(body)}`;
     const key = this.pendingKeys.get(submission) ?? crypto.randomUUID();
     this.pendingKeys.set(submission, key);
     try {
-      const created = await this.request<T>(path, "POST", body, { "Idempotency-Key": key });
+      const created = await this.request<T>(path, method, body, { "Idempotency-Key": key });
       this.pendingKeys.delete(submission);
       return created;
     } catch (error) {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
-import { control, Field, grid, panel, value } from "./shared";
+import { PrescriptionSettingsList, type Prescription, type PrescriptionSettings } from "./PrescriptionsSection";
+import { control, Field, formatInstant, grid, panel, value } from "./shared";
 
 export type State = "DRAFT" | "IN_PROGRESS" | "COMPLETED" | "TERMINATED_EARLY";
 export type Measurements = Record<string, string | number | boolean | null>;
@@ -8,6 +9,7 @@ export type Sheet = {
   sessionId: string; patientId: string; state: State; revision: number;
   startedAt: string | null; endedAt: string | null; terminationReason: string | null;
   measurements: Measurements; signedAt: string | null; signerName: string | null;
+  prescriptionVersionId: string | null; prescriptionSnapshot: PrescriptionSettings | null;
 };
 
 export const stateLabels: Record<State, string> = {
@@ -52,8 +54,8 @@ function localDateTime(iso: string | null) {
   return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function TreatmentSheetEditor({ sheet, busy, canEdit, canSign, onSave, onSign }: {
-  sheet: Sheet; busy: boolean; canEdit: boolean; canSign: boolean;
+export function TreatmentSheetEditor({ sheet, issued, busy, canEdit, canSign, onSave, onSign }: {
+  sheet: Sheet; issued: Prescription[]; busy: boolean; canEdit: boolean; canSign: boolean;
   onSave: (data: FormData) => Promise<void>; onSign: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -64,11 +66,31 @@ export function TreatmentSheetEditor({ sheet, busy, canEdit, canSign, onSave, on
     <section className={panel} aria-labelledby="staff-treatment-sheet">
       <h2 id="staff-treatment-sheet" className="text-lg font-semibold">Treatment sheet</h2>
       {sheet.signedAt && <p role="status" className="mt-2 text-sm">Signed and locked by {sheet.signerName} on {new Date(sheet.signedAt).toLocaleString()}.</p>}
+      {sheet.prescriptionSnapshot && (
+        <div className="mt-3 grid gap-2 rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">Prescription recorded at start</h3>
+          <PrescriptionSettingsList settings={sheet.prescriptionSnapshot} />
+        </div>
+      )}
       <form className="mt-3 grid gap-4" onSubmit={(event) => {
         event.preventDefault();
         void onSave(new FormData(event.currentTarget));
       }}>
         <fieldset className="grid gap-4" disabled={busy || !canEdit || !!sheet.signedAt || confirming}>
+          {sheet.state === "DRAFT" && issued.length > 0 && (
+            <div className="grid gap-1 text-sm font-medium">
+              <label htmlFor="sheet-prescription">Prescription version for starting</label>
+              <select id="sheet-prescription" name="prescriptionVersionId" className={control} defaultValue="">
+                <option value="">None selected</option>
+                {issued.map((version) => <option key={version.versionId} value={version.versionId}>
+                  Version {version.versionNumber}, issued {formatInstant(version.issuedAt)} (prescription {version.prescriptionId.slice(0, 8)})
+                </option>)}
+              </select>
+              <p className="text-xs font-normal text-muted-foreground">
+                Acknowledge the version under Prescriptions first. Leave the target weight empty to take the prescribed value.
+              </p>
+            </div>
+          )}
           <div className={grid}>
             <div className="grid gap-1 text-sm font-medium">
               <label htmlFor="treatment-sheet-status">Status</label>

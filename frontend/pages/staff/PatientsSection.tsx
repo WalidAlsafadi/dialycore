@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { StaffApiError } from "../../services/staffApi";
 import { PatientSearch } from "./PatientSearch";
+import type { Prescription } from "./PrescriptionsSection";
 import { control, Field, grid, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
 import { readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
 
@@ -11,6 +13,7 @@ function instant(data: FormData, name: string) {
 export default function PatientsSection({ api, staff, patient, onPatient }: StaffSectionProps) {
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [issued, setIssued] = useState<Prescription[]>([]);
   const task = useTask();
   const { busy, run, submit } = task;
   const can = (permission: string) => staff.permissions.includes(permission);
@@ -30,6 +33,22 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
     setSheets([]);
     onPatient(await api.request<Patient>(`/patients/${id}`));
     await loadSheets(id);
+  }
+
+  async function openSheet(id: string) {
+    const found = await api.request<Sheet>(`/treatment-sheets/${id}`);
+    setIssued([]);
+    setSheet(found);
+    if (found.state === "DRAFT" && can("orders.read")) {
+      try {
+        const versions = await api.request<Prescription[]>(`/prescriptions?patientId=${found.patientId}&limit=100`);
+        setIssued(versions.filter(({ status }) => status === "ISSUED"));
+      } catch (problem) {
+        // Deployments without the Orders service still edit sheets; the server enforces the prerequisite.
+        if (!(problem instanceof StaffApiError)) throw problem;
+        if (problem.status !== 404) throw new Error(`Prescription versions could not be loaded. ${problem.message}`);
+      }
+    }
   }
 
   function updateSheet(updated: Sheet) {
@@ -79,15 +98,15 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
         <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
         {can("treatment.write") && (
           <Button className="mt-3" disabled={busy} onClick={() => void run(async () => {
-            updateSheet(await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId }));
+            const created = await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId });
+            updateSheet(created);
+            await openSheet(created.sessionId);
           })}>New treatment sheet</Button>
         )}
         {!!sheets.length && (
           <ul className="mt-3 divide-y">
             {sheets.map((entry) => <li key={entry.sessionId}>
-              <Button variant="ghost" disabled={busy} onClick={() => void run(async () => {
-                setSheet(await api.request<Sheet>(`/treatment-sheets/${entry.sessionId}`));
-              })}>
+              <Button variant="ghost" disabled={busy} onClick={() => void run(() => openSheet(entry.sessionId))}>
                 {entry.startedAt ? new Date(entry.startedAt).toLocaleString() : "Unstarted treatment"}
                 {" · "}{entry.signedAt ? "Signed" : stateLabels[entry.state]}
               </Button>
@@ -97,13 +116,16 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
       </section>
     )}
     {patient && sheet?.patientId === patient.patientId && <div key={`${sheet.sessionId}-${sheet.revision}`}>
-      <TreatmentSheetEditor sheet={sheet} busy={busy}
+      <TreatmentSheetEditor sheet={sheet} issued={issued} busy={busy}
         canEdit={can("treatment.write")} canSign={can("treatment.sign")}
         onSave={(data) => run(async () => {
           updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
             revision: sheet.revision, state: value(data, "state"), startedAt: instant(data, "startedAt"),
             endedAt: instant(data, "endedAt"), terminationReason: value(data, "terminationReason") || null,
             measurements: readMeasurements(data),
+            // The service accepts a version only on the request that starts the treatment.
+            prescriptionVersionId: value(data, "state") === "IN_PROGRESS" && sheet.state === "DRAFT"
+              ? value(data, "prescriptionVersionId") || null : null,
           }));
         })}
         onSign={() => run(async () => {
