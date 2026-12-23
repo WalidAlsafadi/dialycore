@@ -15,6 +15,19 @@ Request bodies are defined by the records in each service's source, which is aut
 |---|---|
 | `POST /api/identity/login`, `POST /api/identity/refresh` | none |
 | `GET /api/identity/me`, `GET /api/identity/sessions`, `POST /api/identity/sessions/{id}/revoke` | signed in, own sessions |
+| `GET /api/identity/staff`, `/permissions`, `/staff-changes` | `identity.staff.manage` |
+| `PUT /api/identity/staff/{id}/permissions/{code}` `{effect: ALLOW\|DENY\|DEFAULT, reason}` | `identity.staff.manage`, not your own account |
+| `PUT /api/identity/staff/{id}/active` `{active, reason}` | `identity.staff.manage`, not your own account |
+
+Five failed sign-ins for one username within five minutes return `429` for five minutes.
+
+## Audit
+
+| Method and path | Permission |
+|---|---|
+| `GET /api/audit/events?patientId=&actorUserId=&action=&from=&to=&limit=&offset=` | `audit.read` (no role has it) |
+
+Newest first, at most 100 per page. Every successful search is recorded as `AUDIT_EVENTS_READ`.
 
 ## Patient
 

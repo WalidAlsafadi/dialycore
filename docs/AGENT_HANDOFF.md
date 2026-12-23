@@ -284,3 +284,29 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Approval required:** Push of this documentation commit; any merge to `main`; rebuilding `dialycore`.
 
+### Agent update — 2026-12-24, administration, audit history and throttling (UTC+02:00)
+
+**Agent:** Claude.
+
+**Task:** Close the demonstration gaps. The owner asked for work until submission-ready without further approvals.
+
+**Branch and commit:** `feature/staff-admin-audit`, from `chore/submission-readiness-claude`. Use `git log` for the tip.
+
+**Files changed:** Identity (`V16`, `StaffDirectory*`, `LoginThrottle`), Audit (`AuditSearch*`), Gateway (`AuditRoutes`, `/api/audit/**`), `compose.audit.yml`, frontend Staff and Audit screens, `integration_check.py`, documentation.
+
+**Design decisions:** `GET /api/audit/events` and `audit.read` come from the approved contract; no role holds it. The `/api/identity/staff*` routes are new and use the existing `identity.staff.manage`. Nobody can change their own account. No account creation, because the synthetic guard requires exactly the three demonstration accounts.
+
+**Commands and tests:** Maven `verify`: BUILD SUCCESS. Python tooling 23 passed. Frontend typecheck and build passed. `integration_check.py` passed on project `dialycore-itest2`. Temporary Playwright rehearsal: 30 of 30.
+
+**Results:** All passed. CI has not run on this branch; it runs when a pull request is opened.
+
+**Evidence type:** Local Docker Desktop.
+
+**Container, database, or synthetic-data impact:** `dialycore-itest2` stopped, grants revoked, volumes kept. `dialycore-phase3` paused and restarted, 7 healthy. `dialycore` untouched, 19 healthy.
+
+**Known issues or limitations:** Central audit coverage is partial. Reactivation of patients is not built.
+
+**Next exact action:** Open the pull request into `feature/full-compose-integration`, confirm CI, merge, then decide about `main`.
+
+**Approval required:** Merge to `main`; rebuilding `dialycore`; deleting test volumes.
+

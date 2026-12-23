@@ -42,13 +42,15 @@ Gaps found:
 | R8 | Documentation order, handoff file count, stale CI branch trigger | DONE | Guide reordered, handoff count corrected, trigger removed |
 | T1 | Idempotency integration tests (repeat, conflict, concurrent, restart) | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
 | T2 | CI: run seeding and provisioning against an isolated stack; watch `backend/generate_demo_data.py` | DONE | `integration_check.py` passed locally and in CI: all three jobs of the PR #6 run passed |
-| T3 | Maven, Python, frontend, Compose validation | DONE | Maven `BUILD SUCCESS`, 70 tests; Python 23 tests; frontend typecheck and build; Compose config; Identity and Patient migrations applied to PostgreSQL 16 |
+| T3 | Maven, Python, frontend, Compose validation | DONE | Maven `BUILD SUCCESS` with the new identity tests; Python 23 tests; frontend typecheck and build |
 | F1 | Frontend review | DONE | Typecheck and build pass, `npm audit` 0 vulnerabilities. No lint script exists. Browser workflows not re-run on this branch |
 | D1 | Docker and deployment review | DONE | Added restart policies; `compose config` shows 19 services, one loopback port, 7 volumes |
 | C1 | Repository cleanup and secret scan | DONE | Only `.env.example` templates tracked; key and token patterns and TODO markers: no matches; release check passed |
 | M1 | README and documentation set | DONE | README rewritten; architecture, database, API, security, deployment, testing and legacy pages added |
-| M2 | Demonstration procedure | DONE | 26 of 26 automated browser steps passed on `dialycore-itest`, 2026-12-24. Not timed with a presenter |
-| G2 | Read-only audit search API (named by the approved contract) | DEFERRED | Needs a decision on which account may hold `audit.read` |
-| G1 | Staff administration API | DEFERRED | No approved routes; large new surface close to the deadline |
+| M2 | Demonstration procedure | DONE | 30 of 30 automated browser steps, including administration and audit. Not timed with a presenter |
+| G2 | Read-only audit search API (named by the approved contract) | DONE | `integration_check.py` and 30 of 30 browser steps passed on `dialycore-itest2`, 2026-12-24. No export or integrity verification; `audit.read` has no role default |
+| G1 | Staff administration API | DONE | `integration_check.py` and 30 of 30 browser steps passed on `dialycore-itest2`, 2026-12-24. Permissions and activation only: no account creation or password reset |
 | G3 | Audit delivery from the remaining services | DEFERRED | Needs a worker and workload credential per service |
 | G5, G6 | Reactivation workflow, login throttling | DEFERRED | Documented limitations |
+| G6 | Sign-in throttling | DONE | Unit tests and `integration_check.py` |
+| G5 | Patient reactivation | DEFERRED | Needs an approved review workflow |

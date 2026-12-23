@@ -112,6 +112,60 @@ def idempotency(docker, directory, api):
     print("Idempotency claim survived a service restart.", flush=True)
 
 
+def administration(api):
+    """Staff and permission management, audit search and sign-in throttling through the public Gateway."""
+    def get(actor, path):
+        return api.request(path, api.sessions[actor]["accessToken"])
+
+    def put(actor, path, body):
+        return api.request(path, api.sessions[actor]["accessToken"], "PUT", body)
+
+    for actor in ("nurse", "physician", "admin"):
+        require(get(actor, "/api/audit/events")[0] == 403, f"{actor} read audit history without audit.read.")
+    require(get("nurse", "/api/identity/staff")[0] == 403, "A nurse listed staff accounts.")
+    status, staff = get("admin", "/api/identity/staff")
+    require(status == 200, "The administrator could not list staff.")
+    ids = {member["username"]: member["staffId"] for member in staff}
+    grant = {"effect": "ALLOW", "reason": "Synthetic audit review"}
+    require(put("admin", f"/api/identity/staff/{ids['demo-admin']}/permissions/audit.read", grant)[0] == 403,
+            "The administrator granted a permission to their own account.")
+    require(put("nurse", f"/api/identity/staff/{ids['demo-physician']}/permissions/audit.read", grant)[0] == 403,
+            "A nurse changed a permission.")
+
+    target = f"/api/identity/staff/{ids['demo-physician']}/permissions/audit.read"
+    require(put("admin", target, grant)[0] == 200, "The audit permission could not be granted.")
+    status, page = get("physician", "/api/audit/events?limit=100")
+    require(status == 200 and page["events"], "The granted account could not read audit history.")
+    status, reads = get("physician", "/api/audit/events?action=AUDIT_EVENTS_READ")
+    require(status == 200 and any(event["actorName"] for event in reads["events"]), "Audit reads were not recorded.")
+    status, signed = get("physician", "/api/audit/events?action=SHEET_SIGNED&limit=1")
+    require(status == 200 and len(signed["events"]) == 1, "A signed treatment is missing from central audit.")
+    patient = signed["events"][0]["patientId"]
+    status, scoped = get("physician", f"/api/audit/events?patientId={patient}&limit=100")
+    require(status == 200 and {event["patientId"] for event in scoped["events"]} == {patient},
+            "The patient filter returned other records.")
+    require(get("physician", "/api/audit/events?limit=101")[0] == 400, "An oversized page was accepted.")
+    require(put("admin", target, {**grant, "effect": "DEFAULT"})[0] == 200, "The permission could not be reset.")
+    require(get("physician", "/api/audit/events")[0] == 403, "A removed permission still allowed access.")
+
+    status_path = f"/api/identity/staff/{ids['demo-nurse']}/active"
+    require(put("admin", status_path, {"active": False, "reason": "Synthetic leave"})[0] == 200,
+            "The account could not be deactivated.")
+    require(get("nurse", "/api/identity/me")[0] == 401, "A deactivated account kept its session.")
+    require(put("admin", status_path, {"active": True, "reason": "Synthetic return"})[0] == 200,
+            "The account could not be reactivated.")
+    api.login("nurse")
+    status, changes = get("admin", "/api/identity/staff-changes")
+    require(status == 200 and {"STAFF_PERMISSION_SET", "STAFF_DEACTIVATED", "STAFF_ACTIVATED"}
+            <= {change["action"] for change in changes if change["reason"]}, "Staff changes were not audited.")
+    print("Staff administration and audit search verified.", flush=True)
+
+    attempt = {"username": "demo-unknown", "password": "synthetic-wrong-value", "deviceLabel": "Throttle check"}
+    answers = [api.request("/api/identity/login", method="POST", body=attempt)[0] for _ in range(6)]
+    require(answers == [401] * 5 + [429], f"Failed sign-ins were not throttled: {answers}.")
+    print("Sign-in throttling verified.", flush=True)
+
+
 def overrides(docker, directory):
     return identity_sql(docker, directory, """
         SELECT COALESCE(string_agg(a.username || ':' || o.permission_code || ':' || o.allowed, ','
@@ -182,6 +236,9 @@ def run(directory, start_arguments):
 
     with connect(directory) as (_, api, _):
         idempotency(docker, directory, api)
+
+    with connect(directory) as (_, api, _):
+        administration(api)
 
     script(directory, "final_demo_rbac.py", "--revoke", "--local-demo")
     # Start-up grants are receipted too, so a full revocation returns to the role definitions alone.

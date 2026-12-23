@@ -133,13 +133,23 @@ in the PDF; monthly figures are counts.
 
 - **N:** click the staff name. Sign in as the nurse in a third window, revoke that session from the first, then
   open a different menu in the third window (the menu already open does not reload).
-- Optionally sign in as `demo-admin`.
+- Continue with part 9.
 
-**Expect:** the revoked window returns to "Your session ended"; the administrator sees "no workspace".
+**Expect:** the revoked window returns to "Your session ended"; the administrator sees only the Staff menu.
+
+### 9. Administration and audit (2 min)
+
+- Sign in as `demo-admin`. **Staff:** open Demo Physician, choose `audit.read`, **Allow**, give a reason, save.
+- **P:** sign out and in again, then open **Audit**. Search the action `SHEET_SIGNED`.
+- **Admin:** set `audit.read` back to **Follow the role**.
+
+**Expect:** the administrator has no clinical menu and cannot change their own account; the change is listed under
+"Recent staff changes"; the physician sees the signed treatment and, after reloading, the search itself.
 
 ## Known limitations (say so if asked)
 
-- No audit viewer or staff administration screen; no patient-specific access control.
+- No account creation or password reset; central audit does not cover every service; no patient-specific access
+  control.
 - No medication administration records, dialysis adequacy or server-side PDF.
 - Allergies, surgeries, events and signed sheets cannot be corrected; a selected access can be replaced, not
   removed; an appointment link cannot be changed; a failed attendance delivery cannot be retried.

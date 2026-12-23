@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
-import { CalendarDays, ClipboardList, FileHeart, FileBarChart, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, FileHeart, FileBarChart, FlaskConical, History, LogOut, Pill, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "../components/auth/BrandPanel";
 import { Button } from "../components/ui/button";
 import { StaffApi, type Staff } from "../services/staffApi";
 import AccountSection from "./staff/AccountSection";
+import AdministrationSection from "./staff/AdministrationSection";
+import AuditSection from "./staff/AuditSection";
 import ClinicalSection from "./staff/clinical/ClinicalSection";
 import LaboratorySection from "./staff/LaboratorySection";
 import MedicationsSection from "./staff/MedicationsSection";
@@ -37,6 +39,8 @@ const sections: Section[] = [
     permissions: ["laboratory.read", "laboratory.serology.read", "laboratory.culture.read"], component: LaboratorySection },
   { id: "reporting", label: "Reporting", icon: FileBarChart,
     permissions: ["reporting.patient.read", "reporting.unit.read"], component: ReportingSection },
+  { id: "audit", label: "Audit", icon: History, permissions: ["audit.read"], component: AuditSection },
+  { id: "staff", label: "Staff", icon: ShieldCheck, permissions: ["identity.staff.manage"], component: AdministrationSection },
 ];
 
 const currentHash = () => window.location.hash.replace(/^#\/?/, "");

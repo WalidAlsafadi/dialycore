@@ -51,6 +51,8 @@ All calls are synchronous REST. There is no message broker.
 | Reporting | Treatment, Scheduling and other owners | Read report sources | Caller's staff token |
 | Reporting | Audit | Record the report before disclosing it | Pinned client certificate and staff token |
 
+The Gateway routes `GET /api/audit/events` to Audit; ingestion stays on the mutual TLS port and is not routed.
+
 A required dependency that is unavailable produces `503`. It is never treated as empty data.
 
 ## Consistency
@@ -82,7 +84,7 @@ sequenceDiagram
 
 ## Not built
 
-Staff administration API, audit search API, audit delivery from Patient, Scheduling, Orders, Laboratory and
+Account creation, password management, audit export, audit delivery from Patient, Scheduling, Orders, Laboratory and
 Identity, patient-specific access control, reactivation workflow, FHIR interfaces and high availability. The older
 [overview](architecture/overview.md), [decisions](architecture/decisions.md) and [ERD](architecture/erd.md) describe
 the [legacy application](LEGACY_APPLICATION.md).

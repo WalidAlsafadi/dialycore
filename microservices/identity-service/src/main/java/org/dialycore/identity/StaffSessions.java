@@ -32,10 +32,13 @@ class StaffSessions {
     private final PasswordEncoder passwords;
     private final JwtEncoder encoder;
     private final Clock clock;
+    private final LoginThrottle throttle;
     private final SecureRandom random = new SecureRandom();
     private final String dummyPassword;
 
-    StaffSessions(IdentityRepository repository, PasswordEncoder passwords, JwtEncoder encoder, Clock clock) {
+    StaffSessions(IdentityRepository repository, PasswordEncoder passwords, JwtEncoder encoder, Clock clock,
+                  LoginThrottle throttle) {
+        this.throttle = throttle;
         this.repository = repository;
         this.passwords = passwords;
         this.encoder = encoder;
@@ -43,16 +46,23 @@ class StaffSessions {
         this.dummyPassword = passwords.encode(UUID.randomUUID().toString());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     Optional<Tokens> login(String username, String password, String device) {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        var account = repository.accountByUsername(username.strip().toLowerCase(Locale.ROOT)).orElse(null);
+        String name = username.strip().toLowerCase(Locale.ROOT);
+        if (throttle.locked(name)) {
+            repository.audit("LOGIN", "THROTTLED", null, null, null, now);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many failed sign-ins. Try again later.");
+        }
+        var account = repository.accountByUsername(name).orElse(null);
         String encoded = account == null ? dummyPassword : account.passwordHash();
         boolean valid = password.getBytes(StandardCharsets.UTF_8).length <= 72 && passwords.matches(password, encoded);
         if (account == null || !account.active() || !valid) {
+            throttle.failed(name);
             repository.audit("LOGIN", "DENIED", null, null, null, now);
             return Optional.empty();
         }
+        throttle.succeeded(name);
         UUID session = UUID.randomUUID();
         String refresh = generateRefresh();
         repository.createSession(session, account.staffId(), device, digest(refresh), now, now.plusHours(8));
