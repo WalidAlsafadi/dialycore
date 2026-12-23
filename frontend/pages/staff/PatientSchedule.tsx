@@ -206,6 +206,10 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
             {record.replacementOccurrenceId && ` Replacement: ${replacement ? describe(replacement) : record.replacementOccurrenceId.slice(0, 8)}.`}
           </p>;
         })}
+        {selected.status === "SCHEDULED" && has("scheduling.outcomes") && <p className="text-sm text-muted-foreground">
+          If a treatment sheet is linked to this appointment, starting the treatment records attendance by itself.
+          Do not record Attended here for it.
+        </p>}
         {selected.status === "SCHEDULED" && has("scheduling.outcomes") && (
           <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
             try {

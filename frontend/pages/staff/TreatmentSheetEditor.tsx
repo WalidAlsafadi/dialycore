@@ -10,6 +10,7 @@ export type Sheet = {
   startedAt: string | null; endedAt: string | null; terminationReason: string | null;
   measurements: Measurements; signedAt: string | null; signerName: string | null;
   prescriptionVersionId: string | null; prescriptionSnapshot: PrescriptionSettings | null;
+  scheduleOccurrenceId?: string;
 };
 
 export const stateLabels: Record<State, string> = {
@@ -32,6 +33,15 @@ const flags = [
   ["anticoagulationUsed", "Anticoagulation used"], ["erythropoietin", "Erythropoietin"],
   ["venofer", "Venofer"], ["bloodTransfusion", "Blood transfusion"],
 ] as const;
+
+/**
+ * Changes only when the editor's content does. Recording an event or linking an appointment raises the
+ * revision without touching these fields, and must not discard what is typed but not yet saved.
+ */
+export function editorContent(sheet: Sheet) {
+  return JSON.stringify([sheet.sessionId, sheet.state, sheet.startedAt, sheet.endedAt, sheet.terminationReason,
+    sheet.measurements, sheet.signedAt]);
+}
 
 export function readMeasurements(data: FormData): Measurements {
   const measurements: Measurements = {};

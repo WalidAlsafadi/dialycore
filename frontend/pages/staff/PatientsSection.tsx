@@ -3,8 +3,10 @@ import { Button } from "../../components/ui/button";
 import { StaffApiError } from "../../services/staffApi";
 import { PatientLinks, PatientSearch } from "./PatientSearch";
 import type { Prescription } from "./PrescriptionsSection";
+import { AppointmentLink } from "./AppointmentLink";
 import { control, Field, grid, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
-import { readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
+import { TreatmentEvents } from "./TreatmentEvents";
+import { editorContent, readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
 
 function instant(data: FormData, name: string) {
   return value(data, name) ? new Date(value(data, name)).toISOString() : null;
@@ -54,6 +56,11 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
   function updateSheet(updated: Sheet) {
     setSheet(updated);
     setSheets((current) => [updated, ...current.filter(({ sessionId }) => sessionId !== updated.sessionId)]);
+  }
+
+  /** Picks up a revision or lock changed by another request, keeping the sheet open. */
+  async function refreshSheet(id: string) {
+    updateSheet(await api.request<Sheet>(`/treatment-sheets/${id}`));
   }
 
   return <>
@@ -116,8 +123,24 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
         )}
       </section>
     )}
-    {patient && sheet?.patientId === patient.patientId && <div key={`${sheet.sessionId}-${sheet.revision}`}>
-      <TreatmentSheetEditor sheet={sheet} issued={issued} busy={busy}
+    {patient && sheet?.patientId === patient.patientId && <>
+      <AppointmentLink key={`link-${sheet.sessionId}`} api={api} staff={staff} sheet={sheet} busy={busy}
+        onLink={(occurrenceId) => run(async () => {
+          try {
+            updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
+              revision: sheet.revision, state: sheet.state, startedAt: sheet.startedAt, endedAt: sheet.endedAt,
+              terminationReason: sheet.terminationReason, measurements: sheet.measurements,
+              scheduleOccurrenceId: occurrenceId,
+            }));
+          } catch (problem) {
+            if (problem instanceof StaffApiError && problem.status === 409) await refreshSheet(sheet.sessionId);
+            throw problem;
+          }
+        })} />
+      {(can("treatment.session-events.read") || can("treatment.session-events.record")) &&
+        <TreatmentEvents key={`events-${sheet.sessionId}-${sheet.state}`} api={api} staff={staff} sheet={sheet}
+          onRecorded={() => refreshSheet(sheet.sessionId)} />}
+      <TreatmentSheetEditor key={editorContent(sheet)} sheet={sheet} issued={issued} busy={busy}
         canEdit={can("treatment.write")} canSign={can("treatment.sign")}
         onSave={(data) => run(async () => {
           updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}`, "PUT", {
@@ -132,6 +155,6 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
         onSign={() => run(async () => {
           updateSheet(await api.request<Sheet>(`/treatment-sheets/${sheet.sessionId}/sign`, "POST", { revision: sheet.revision }));
         })} />
-    </div>}
+    </>}
   </>;
 }
