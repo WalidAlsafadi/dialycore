@@ -53,6 +53,8 @@ export default function StaffWorkflow() {
     setStaff(null);
     setPatient(null);
     setNotice(message);
+    // The chart library keeps the last label it measured, a patient value, in a hidden element.
+    document.getElementById("recharts_measurement_span")?.remove();
   }
 
   api.onSessionExpired = () => signedOut("Your session ended. Sign in again to continue.");
@@ -95,8 +97,12 @@ export default function StaffWorkflow() {
             <a href="#/account" aria-current={onAccount ? "page" : undefined} title="Account security"
               className="text-right text-sm underline underline-offset-4">{staff.displayName}</a>
             <Button variant="outline" size="sm" disabled={task.busy} onClick={() => void task.run(async () => {
-              await api.logout();
-              signedOut("");
+              try {
+                await api.logout();
+                signedOut("");
+              } catch {
+                signedOut("Signed out in this browser. The server did not confirm that the session was revoked.");
+              }
             })}><LogOut className="mr-2 h-4 w-4" aria-hidden="true" />Sign out</Button>
           </div>
         </div>

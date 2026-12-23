@@ -56,9 +56,13 @@ export class StaffApi {
 
   async logout() {
     const session = this.tokens?.staff.sessionId;
-    if (session) await this.request<void>(`/identity/sessions/${session}/revoke`, "POST");
-    this.tokens = null;
-    this.pendingKeys.clear();
+    try {
+      if (session) await this.request<void>(`/identity/sessions/${session}/revoke`, "POST");
+    } finally {
+      // The browser forgets the session even when the server cannot confirm the revocation.
+      this.tokens = null;
+      this.pendingKeys.clear();
+    }
   }
 
   async request<T>(path: string, method = "GET", body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
