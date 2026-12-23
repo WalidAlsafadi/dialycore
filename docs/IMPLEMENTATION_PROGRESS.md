@@ -1,5 +1,15 @@
 # DialyCore implementation progress
 
+## Culture and Susceptibility
+
+**Implemented.** Staff can register, retrieve and paginate patient-owned cultures at `/api/lab-cultures`. The nested `/reports` routes provide initial recording, paginated version history and individual report details. A correction at `/reports/{version}/corrections` requires the current version and a reason. Laboratory V3 creates `culture`, `culture_report_version` and `culture_susceptibility`. Each report is an immutable version that atomically stores its own supplied susceptibility entries and a redacted local audit event. Results retain the entered UNKNOWN or NEGATIVE values. PENDING, PRELIMINARY, FINAL and S/I/R are supported as approved labels. The service makes no clinical interpretations.
+
+**Ownership and authorization.** Registration can omit the session. For a supplied session UUID, Laboratory uses Eureka and authenticated REST to verify against Treatment's private `/internal/treatment-sheets/{id}/laboratory-reference` route. Treatment returns only the sheet and patient UUIDs and audits the disclosure. Laboratory rejects a missing or different-patient sheet. The supplied reference identifies an existing staff Treatment sheet, including a draft, and does not establish a session outcome. Laboratory keeps an external UUID without a cross-service foreign key. Identity V13 declares separate culture read, create and correct permissions without granting them. Historical reads remain available after inactivation.
+
+**Open policies.** A correction submits the entire revised report and its own susceptibility entries. Previous entries remain with the original report. Approval of any additional report transitions or required fields by report state, post-inactivation write policy, permanent grant assignments and patient-specific ABAC remain open. Laboratory audit publication to Central Audit remains deferred.
+
+**Local verification.** The Windows Maven reactor passed 66 tests with zero failures, errors or skips. Nine legacy FastAPI tests passed on disposable SQLite in 49.33 seconds with one Starlette deprecation warning. Frontend typecheck and both Vite builds passed. A native PostgreSQL upgrade from populated Laboratory V2 to V3 preserved the Serology versions. The compiled JDBC code verified atomic rollback of a report and its susceptibility rows on audit failure, one `409` among two concurrent corrections of the same version, and preservation of version-specific entries. Python and Bash syntax, Git whitespace and the public-release scan passed. Live verification runs in Linux CI.
+
 ## Viral Serology
 
 **Implemented.** The staff Laboratory routes expose `/api/viral-serologies` for manual registration, patient history and detail. The nested `/results` routes record and retrieve results, and `/results/{version}/corrections` appends a correction against the current version. Laboratory V2 creates append-only `viral_serology` and `serology_result_version` tables with unique versions and local ownership constraints. Identity V12 declares separate read, create and correct permissions without seeding grants.

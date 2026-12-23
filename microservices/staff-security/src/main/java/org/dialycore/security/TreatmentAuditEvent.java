@@ -33,6 +33,7 @@ public record TreatmentAuditEvent(UUID eventId, String sourceService, Action act
         SHEET_CREATED("TREATMENT_SHEET", false, false),
         SHEET_UPDATED("TREATMENT_SHEET", false, false),
         SHEET_SIGNED("TREATMENT_SHEET", false, false),
+        SHEET_LABORATORY_REFERENCE_READ("TREATMENT_SHEET", true, false),
         VASCULAR_ACCESS_REGISTERED("VASCULAR_ACCESS", false, false),
         VASCULAR_ACCESS_PRIMARY_CLEARED("VASCULAR_ACCESS", false, false),
         VASCULAR_ACCESS_PRIMARY_SELECTED("VASCULAR_ACCESS", false, false),

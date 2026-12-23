@@ -12,7 +12,8 @@ class LaboratoryRoutes {
     @Bean
     RouteLocator laboratoryRoute(RouteLocatorBuilder routes) {
         return routes.routes().route("laboratory-investigations", route -> route
-                .path("/api/lab-investigations", "/api/lab-investigations/**", "/api/viral-serologies", "/api/viral-serologies/**")
+                .path("/api/lab-investigations", "/api/lab-investigations/**",
+                        "/api/viral-serologies", "/api/viral-serologies/**", "/api/lab-cultures", "/api/lab-cultures/**")
                 .uri("lb://laboratory-service")).build();
     }
 }

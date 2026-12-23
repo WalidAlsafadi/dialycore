@@ -60,6 +60,15 @@ public class StaffApiSecurity {
                         .hasAuthority("laboratory.serology.create")
                         .requestMatchers(HttpMethod.POST, "/api/viral-serologies/*/results/*/corrections")
                         .hasAuthority("laboratory.serology.correct")
+                        .requestMatchers(HttpMethod.GET, "/api/lab-cultures", "/api/lab-cultures/*",
+                                "/api/lab-cultures/*/reports", "/api/lab-cultures/*/reports/*")
+                        .hasAuthority("laboratory.culture.read")
+                        .requestMatchers(HttpMethod.POST, "/api/lab-cultures", "/api/lab-cultures/*/reports")
+                        .hasAuthority("laboratory.culture.create")
+                        .requestMatchers(HttpMethod.GET, "/internal/treatment-sheets/*/laboratory-reference")
+                        .hasAuthority("laboratory.culture.create")
+                        .requestMatchers(HttpMethod.POST, "/api/lab-cultures/*/reports/*/corrections")
+                        .hasAuthority("laboratory.culture.correct")
                         .requestMatchers(HttpMethod.GET, "/api/schedule-rooms", "/api/schedule-rooms/*",
                                 "/api/schedule-rooms/*/capacity-overrides", "/api/recurring-schedules",
                                 "/api/recurring-schedules/*", "/api/schedule-occurrences", "/api/schedule-occurrences/*",
