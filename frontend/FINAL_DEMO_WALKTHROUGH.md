@@ -1,85 +1,143 @@
 # DialyCore demonstration walkthrough (about 20 minutes)
 
 An academic demonstration with synthetic data only. It is not a clinical system, and the values below are not
-recommendations. Steps follow the screens as built; the timings are estimates.
+recommendations. Steps follow the screens as built; the timings are estimates, not a timed rehearsal.
 
-## Before the audience arrives
+## Preparation (do this well before the audience arrives)
 
-1. Put this frontend into the deployment (the running `localhost:3000` image may be older):
+### 1. Rebuild only the frontend image
 
-   ```sh
-   docker build -t dialycore-frontend:latest ./frontend
-   python microservices/scripts/full_stack.py start --no-build --demo-permissions --demo-reporting
-   ```
+The frontend running on `localhost:3000` is not updated by merging. From a checkout that contains the merged
+frontend and backend, with the project already initialized (`microservices/FULL_STACK.md`):
 
-   `--demo-reporting` gives the demo nurse the reporting permissions. Without it, skip part 7.
-   See `microservices/FULL_STACK.md` for first-time setup.
-2. Get the `demo-nurse` and `demo-physician` passwords from the private `stack.env`. Do not show the file.
-3. Open two browser windows: **N** signed in as the nurse, **P** as the physician. Each has its own session.
-4. Check the grants. The clinical record, vascular access and treatment event permissions are **not** part of
-   either script option. The existing `dialycore` project had them when checked on 2026-12-23; a fresh one will
-   not, and those buttons will be missing. Skip those steps or have the backend owner grant them.
-5. Warm up: open one report. The first audited request after start-up can return 503; try again.
-6. Pick a new hospital number such as `DEMO-HOSP-950001` (government ID `DEMO-GOV-00950001`), outside the seeded
-   cohort. These records stay in the deployment, so use a new number for each rehearsal.
+```powershell
+docker build -t dialycore-frontend:latest ./frontend
+```
 
-Backup: the seeded patient `DEMO-HOSP-942100` already has history, if any live step fails.
+```powershell
+python -B microservices/scripts/full_stack.py compose up -d --no-build --no-deps frontend
+```
 
-## 1. Introduction (1 min)
+The second command recreates the frontend container only. To confirm it is the new build, this must print a
+`Content-Security-Policy` line:
 
-Say what runs: React through Spring Cloud Gateway to separate services, each with its own database.
+```powershell
+curl.exe -sI http://127.0.0.1:3000/
+```
 
-## 2. Patient registration and record (3 min)
+### 2. Accounts and permissions
 
-- **N, Patients:** register the patient, then search for the number and open them.
-- **P, Clinical record:** find the same patient. Point out "Allergy status unknown", which is not "no allergies".
-  Record an allergy and a medical condition.
+Accounts are `demo-nurse`, `demo-physician` and `demo-admin`. Passwords are in the private `stack.env`
+(`DEMO_NURSE_PASSWORD`, `DEMO_PHYSICIAN_PASSWORD`, `DEMO_ADMIN_PASSWORD`). Never show that file.
+
+| Demonstration step | Account | Needs |
+|---|---|---|
+| Register, schedule, treatment sheet, sign | nurse | role grants and `scheduling.*` |
+| Record allergy and condition, register access | physician | `patient.clinical.*`, `treatment.access.approve`, `.manage` |
+| Select access, record events | nurse | `treatment.access.use`, `treatment.session-events.record` |
+| Issue prescription, order medication | physician | role grants and `orders.catalog.approve` |
+| Laboratory create, then correct | nurse, then physician | `laboratory.*` |
+| Reporting | nurse | `reporting.*`, **opt-in** |
+
+- Scheduling, laboratory and catalog grants: `full_stack.py start --demo-permissions`.
+- Clinical record, vascular access and event grants: `microservices/scripts/final_demo_rbac.py --apply
+  --local-demo`. On 2026-12-23 that script was on `feature/final-demo-rbac`, not yet merged.
+- Reporting is **not** granted by default: `final_demo_rbac.py --apply --local-demo --reporting`, or
+  `full_stack.py start --demo-reporting`. Without it, the Reporting menu is absent; skip part 7.
+
+A button or menu that is missing means the grant is missing.
+
+### 3. Service readiness
+
+- Every container of project `dialycore` reports healthy (19 on 2026-12-23):
+
+  ```powershell
+  docker ps --filter label=com.docker.compose.project=dialycore --format "{{.Names}}: {{.Status}}"
+  ```
+
+- `http://127.0.0.1:3000/healthz` returns `ok` (this checks Nginx only).
+- Sign in as the nurse and open each menu once. No red message should appear.
+- Warm up: link one appointment and open one report. The first such request after start-up has returned 503
+  before; repeating it worked.
+
+### 4. Records for the live run
+
+Use a new hospital number such as `DEMO-HOSP-950001` (government ID `DEMO-GOV-00950001`), outside the seeded
+cohort. The records stay in the deployment, so take a new number for each rehearsal. Keep `DEMO-HOSP-942100`,
+which already has history, as the fallback if a live step fails.
+
+Open two browser windows: **N** signed in as the nurse, **P** as the physician.
+
+## Script
+
+### 1. Introduction (1 min)
+
+React through Spring Cloud Gateway to separate services, each with its own database.
+
+### 2. Patient registration and record (3 min)
+
+- **N, Patients:** register, then search for the number and open the patient.
+- **P, Clinical record:** note "Allergy status unknown". Record an allergy and a medical condition.
 - **P, Vascular access:** register an access (for example "Synthetic fistula", forearm, left) as primary.
 
-## 3. Scheduling (3 min)
+**Expect:** the form clears after registration; the allergy state changes to known allergies; the access is listed.
+
+### 3. Scheduling (3 min)
 
 - **N, Scheduling:** create a recurring schedule (today as start, period code `PROF-AM`, a weekday, a room).
 - Book a one-off appointment for today with the same code.
-- Book a second one next week, open it and reschedule it. Show that the original stays, marked Rescheduled.
+- Book a second one next week, open it and reschedule it.
 
-A period code of your own avoids "Room capacity is exhausted", which is also a fair thing to show.
+**Expect:** "Version 1" of the schedule; the original appointment stays, marked Rescheduled, next to its
+replacement. "Room capacity is exhausted" means that date and period are full: use your own period code.
 
-## 4. Prescription (2 min)
+### 4. Prescription (2 min)
 
 - **P, Prescriptions:** new prescription (dry weight, sessions per week), save the draft, issue it.
-- **N, Prescriptions:** open version 1 and acknowledge it. The acknowledgment is personal.
+- **N, Prescriptions:** open version 1 and acknowledge it.
 
-## 5. Treatment session (5 min)
+**Expect:** "Version 1: Issued", then the nurse's own acknowledgment.
 
-- **N, Patients:** "New treatment sheet".
-- Select the vascular access, then link today's appointment (confirm).
-- Choose the issued prescription version, set status In progress, enter the start time and pre-treatment weight
-  and blood pressure, leave the target weight empty, save. Show the frozen prescription and access, and the
-  attendance delivery reaching "Delivered" ("Check again").
+### 5. Treatment session (5 min)
+
+- **N, Patients:** "New treatment sheet". Select the vascular access, then link today's appointment.
+- First save with status In progress **without** choosing a prescription version, to show the refusal.
+- Choose the version, enter start time, pre-treatment weight and blood pressure, leave target weight empty, save.
 - Record a complication and an intervention for it.
-- Set Completed, enter end time and post-treatment values, save, then "Sign & lock". The sheet is now read-only.
+- Set Completed, enter end time and post-treatment values, save, then "Sign & lock".
 
-## 6. Medications and laboratory (3 min)
+**Expect:** "An issued prescription version is required"; then the frozen prescription and access; attendance
+delivery "Delivered" (use "Check again"); "Signed and locked by Demo Nurse" with all inputs disabled.
+
+### 6. Medications and laboratory (3 min)
 
 - **N, Medications:** submit a medication and a variant. **P:** search including inactive entries, activate both,
-  create an order. Optionally discontinue it and show the course history. An order is not an administration.
-- **N, Laboratory:** register viral serology and record `UNKNOWN`. **P:** correct it to `NEGATIVE` with a reason.
-  Show that both versions remain and look different.
-- If time allows: an investigation with a numeric result, or a culture with susceptibility.
+  create an order, optionally discontinue it (it asks for confirmation).
+- **N, Laboratory, Viral serology:** register and record `UNKNOWN`. **P:** correct it to `NEGATIVE` with a reason.
 
-## 7. Reporting (2 min)
+**Expect:** the course in the patient's history; both result versions, "UNKNOWN (not determined)" styled
+differently from NEGATIVE, the first marked as replaced and retained.
 
-- **N, Reporting:** show the patient report, open the complications history.
-- "Prepare print", then "Print / Save as PDF". Say that histories are on screen only, not in the PDF.
-- Monthly unit statistics for the current month. Counts only; no clinical rates are calculated.
+### 7. Reporting, if granted (2 min)
 
-## 8. Security (1 min)
+- **N, Reporting:** show the patient report and open the complications history.
+- "Prepare print", then "Print / Save as PDF". Then monthly unit statistics for the current month.
 
-- **N:** click the staff name, review sessions. Sign in as the nurse in a third window, revoke that session, and
-  show that its next action returns to sign-in.
-- Optionally sign in as `demo-admin`: no clinical workspace.
+**Expect:** unavailable or forbidden sections say so and are never shown as zero; histories are on screen only, not
+in the PDF; monthly figures are counts.
 
-## Say honestly if asked
+### 8. Security (1 min)
 
-No audit viewer, no staff administration screen, no patient-specific access control, no medication administration
-records, no correction of allergies or signed sheets, and no server-side PDF.
+- **N:** click the staff name. Sign in as the nurse in a third window, revoke that session from the first, then
+  click anything in the third window.
+- Optionally sign in as `demo-admin`.
+
+**Expect:** the revoked window returns to "Your session ended"; the administrator sees "no workspace".
+
+## Known limitations (say so if asked)
+
+- No audit viewer or staff administration screen; no patient-specific access control.
+- No medication administration records, dialysis adequacy or server-side PDF.
+- Allergies, surgeries, events and signed sheets cannot be corrected; a selected access can be replaced, not
+  removed; an appointment link cannot be changed; a failed attendance delivery cannot be retried.
+- No automatic sign-out on an idle screen. Sign out before leaving the computer.

@@ -224,12 +224,67 @@ Grants observed: the nurse has treatment, session-event, access read/use, schedu
 submission; the physician has lifecycle and clinical write, access approve/manage, prescribing and corrections;
 neither has reporting.
 
-**Not tested:** CONFLICT and FAILED delivery states, browsers other than Edge and the built-in browser, paper
-printing, `scripts/staff-browser-check.mjs` (it starts a sheet without a prescription, which the full deployment
-refuses, and needs ports the shared deployment holds), the legacy FastAPI mode in a browser.
+**Not tested at that point:** CONFLICT and FAILED delivery states, browsers other than Edge and the built-in browser, paper
+printing, the legacy FastAPI mode in a browser.
+
+## Release readiness (2026-12-23, after acceptance at `40956ff`)
+
+### Dependencies
+
+`npm audit --omit=dev` found nothing before or after: no shipped package is affected. All four findings were in
+build tools, fixed within their major versions, and `npm audit` is now clean.
+
+| Package | Before | After | Severity | Where it matters |
+|---|---|---|---|---|
+| `vite` | 6.4.3 | 6.4.6 | critical | Development server, mainly on Windows or when exposed to a network |
+| `source-map-js` | 1.2.1 | 1.3.0 | high | Build |
+| `postcss-selector-parser` | 6.1.4 | 6.1.6 | moderate | Build |
+| `semver` | 6.3.1 | 6.3.2 | moderate | Build |
+
+- `main` still has the old lockfile, and GitHub reports alerts against it until this change reaches `main`. The
+  alert list needs a signed-in account and was not read; the findings above come from auditing `main`'s lockfile.
+- Dependabot `dialycore#3` (Vite 6.4.6) is covered here.
+- Dependabot `dialycore#1` moves Tailwind 3 to 4, a major upgrade that changes its configuration. Do not merge it.
+- The legacy development server (`npm run dev` without `--mode staff`) listens on all interfaces.
+- Not scanned: the container base images, and the Python and Java dependencies.
+
+### Security review of the staff frontend
+
+Fixed: search text (names, hospital numbers) in Nginx access and error logs; no Content-Security-Policy; the
+legacy app and its `localStorage` token lookup in the staff build; a failed revocation leaving the workspace
+signed in; the chart library keeping a measured patient value in the page after sign-out.
+
+Unchanged and fine: tokens are in memory only; nothing clinical is stored in the browser or logged to the console;
+API requests use `cache: no-store`; text is rendered escaped; the image runs as non-root.
+
+Accepted limits:
+- No idle timeout. A session lasts until sign-out, expiry or revocation.
+- Menus follow the permissions held at sign-in. Services still refuse what was revoked later.
+- No TLS in the image: keep it on loopback or terminate TLS in front.
+- Server error details are shown as sent.
+- The Gateway's and services' own logs are outside the frontend and were not reviewed.
+
+### Browser check
+
+`scripts/staff-browser-check.mjs` now asks whether the Orders service is deployed. If it is, the physician issues
+and the nurse acknowledges a prescription through the API, and the script asserts that starting without selecting
+it is refused. The backend rule is unchanged. `STAFF_BROWSER_URL` runs it against an already served build.
+It was run with Playwright 1.57.0 and Chrome against a **stand-in API** in both modes; CI runs it against the real
+staff stack when the pull request is opened. It creates records, so do not point it at a deployment you keep.
+
+### Tests of this build
+
+| Against | What | Result |
+|---|---|---|
+| Shared deployment, read-only, production image in a temporary container | Three widths on seven screens; no CSP violation; log check | Passed |
+| Same, with mocked report data and error replies | Report and print layout with charts; 403, 409, 422, 500, 502, 503, 504 and offline messages; failed sign-out; expired session | Passed |
+| Browser only | Required fields block registration without sending a request | Passed |
+
+Workflows A to G were not repeated after these changes; they were last run at `40956ff`.
 
 ## Remaining dependencies
 
-1. Merge this branch into `feature/full-compose-integration` and rebuild only the frontend image there.
-2. Decide whether demo accounts get reporting (`--demo-reporting`).
-3. Backend items listed under "Not covered by the UI".
+1. Open the pull request into `feature/full-compose-integration`; after CI and merge, rebuild only the frontend.
+2. Merge or run Codex's RBAC provisioning, and decide whether the demo includes reporting.
+3. Bring the patched lockfile to `main` to clear the GitHub alerts.
+4. Backend items listed under "Not covered by the UI".
