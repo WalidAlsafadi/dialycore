@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
   push:
-    branches: ['phase-3-spring-microservices']
+    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration']
     paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
   workflow_dispatch:
 
@@ -42,3 +42,24 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Verify the opt-in staff stack and security boundaries
         run: bash microservices/scripts/run_staff_ci.sh
+
+  unified-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify persistent unified startup and authenticated routing
+        run: python3 -B microservices/scripts/full_stack_check.py "$RUNNER_TEMP/dialycore-local"
+      - name: Inventory on failure
+        if: failure()
+        run: docker ps -a --filter label=com.docker.compose.project=dialycore
+      - name: Stop unified stack
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/dialycore-local/stack.env"; then
+            python3 -B microservices/scripts/full_stack.py --config-dir "$RUNNER_TEMP/dialycore-local" stop
+          fi

@@ -1,5 +1,13 @@
 # DialyCore implementation progress
 
+## Unified Compose integration
+
+The integration branch `feature/full-compose-integration` starts all Spring services in project `dialycore` using the existing modular overlays. The final overlay removes backend host ports and adds a browser profile for the port-8080 Nginx image on `127.0.0.1:3000`. The PowerShell and Python workflows create private persistent configuration for explicit first runs, stage Identity and workload enrollment before starting delivery workers, and preserve named database volumes on shutdown. Optional local demo grants target the two synthetic clinical accounts. Reporting grants require a separate opt-in.
+
+**Local regression.** Windows Maven reactor passed 70 tests in 3 minutes 24 seconds. Nine legacy FastAPI tests passed in 67.84 seconds with one existing Starlette deprecation warning. Frontend TypeScript, default and staff builds, Bash syntax and the public-release scan passed.
+
+**Verification pending.** The integration branch adds a separate Linux persistence and workload smoke job alongside the existing full Compose regression. The browser portion is conditional on the frontend's Dockerfile and Nginx configuration being present in the checkout. The frontend worktree is independent. See [startup, backup and rotation instructions](../microservices/FULL_STACK.md).
+
 ## Monthly unit Reporting
 
 **Implemented.** `GET /api/reports/unit/monthly/{YYYY-MM}` and the separately authorized `POST .../print` use protected Scheduling and Treatment owner summaries. Scheduling uses appointment dates in its configured zone and treats cancellations and replacements as separate recorded outcomes. Treatment counts started staff sheets assigned to their UTC start month. Completed and early-terminated sheets stay distinct, the unsigned denominator is finished sheets, and affected-session counts deduplicate multiple recorded complications. A missing or denied owner has null metrics. The report includes a monthly interval, definitions, and count denominators.

@@ -4,6 +4,8 @@ This submission adds an isolated Spring Boot stack for Patient Management and Di
 
 ## Run the demonstration
 
+For the persistent staff deployment with all Spring services and the Nginx frontend overlay, see [Unified DialyCore deployment](FULL_STACK.md).
+
 Use Docker Desktop with Linux containers and Compose v2. Python 3.10 or newer runs the demonstration script. Run commands from the repository root in PowerShell, Bash, or another shell with Docker on its path.
 
 ```sh
