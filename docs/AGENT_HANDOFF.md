@@ -236,3 +236,27 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Approval required:** Push of this branch; stopping `dialycore-phase3` if the isolated check runs locally.
 
+### Agent update — 2026-12-23, full-stack check (UTC+02:00)
+
+**Agent:** Claude.
+
+**Task:** Run the isolated integration check.
+
+**Branch and commit:** `chore/submission-readiness-claude`, local only. Code tested: `8e4c382`.
+
+**Files changed:** This document and `SUBMISSION_FINALIZATION.md`.
+
+**Commands and tests:** `DIALYCORE_PROJECT=dialycore-itest DIALYCORE_FRONTEND_PORT=3100 python -B microservices/scripts/integration_check.py <home>/.dialycore-itest/config`, with `JAVA_HOME` set.
+
+**Results:** Passed, exit 0, first run. Seeding and replay with no new writes; grant, explicit deny and revoke; concurrent primary access; Scheduling outage; reporting with temporary grants removed; interrupted-grant recovery; same-key idempotency for rooms, treatment sheets, medical conditions, prescriptions and laboratory investigations; rollback and restart. This supersedes the "not yet run" notes above.
+
+**Evidence type:** Full stack, local Docker Desktop on Windows. Not CI.
+
+**Container, database, or synthetic-data impact:** `dialycore-itest` containers are stopped; its 7 volumes, its images and its configuration directory are kept. `dialycore-phase3` was stopped with the user's approval and restarted; all 7 containers are healthy. Starting all seven at once made four exit because Config Server was not ready; they were then started in order. `dialycore` stayed at 19 healthy.
+
+**Known issues or limitations:** CI and browser workflows have not run on this branch. The demonstration has not been rehearsed.
+
+**Next exact action:** Push the branch and open a PR so CI runs, then rehearse [DEMONSTRATION.md](DEMONSTRATION.md) (M2).
+
+**Approval required:** Push and PR.
+

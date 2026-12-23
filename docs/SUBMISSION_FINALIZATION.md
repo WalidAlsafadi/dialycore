@@ -32,16 +32,16 @@ Gaps found:
 |---|---|---|---|
 | P0 | Verify PR #5 merge, dedicated worktree and branch | DONE | GitHub API: merged, merge commit `7f3e9cf`; `git rev-parse` matches origin |
 | P1 | Repository audit and this baseline | DONE | Table above |
-| R1 | Durable receipts for temporary Reporting grants; verified cleanup; recovery; revoke command | IN PROGRESS | Unit tests pass; grant, DENY, revoke, audit and refusal SQL verified against PostgreSQL 16; not yet run on a full stack |
-| R2 | Revoke sessions created by the tooling | IN PROGRESS | Implemented; unit tests pass (23); not yet run against a stack |
-| R3 | Safe, repeatable outage tests on a disposable project only | IN PROGRESS | Implemented; unit tests pass (23); not yet run against a stack |
-| R4 | Repeatable concurrent primary-access test on a dedicated patient | IN PROGRESS | Implemented; unit tests pass (23); not yet run against a stack |
-| R5 | Permission name in provisioning audit rows | IN PROGRESS | Unit tests pass; grant, DENY, revoke, audit and refusal SQL verified against PostgreSQL 16; not yet run on a full stack |
-| R6 | Positive synthetic-environment marker; refuse writes without it | IN PROGRESS | Unit tests pass; grant, DENY, revoke, audit and refusal SQL verified against PostgreSQL 16; not yet run on a full stack |
-| R7 | Shared identity verification for seeder and RBAC | IN PROGRESS | Implemented; unit tests pass (23); not yet run against a stack |
+| R1 | Durable receipts for temporary Reporting grants; verified cleanup; recovery; revoke command | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R2 | Revoke sessions created by the tooling | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R3 | Safe, repeatable outage tests on a disposable project only | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R4 | Repeatable concurrent primary-access test on a dedicated patient | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R5 | Permission name in provisioning audit rows | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R6 | Positive synthetic-environment marker; refuse writes without it | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| R7 | Shared identity verification for seeder and RBAC | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
 | R8 | Documentation order, handoff file count, stale CI branch trigger | DONE | Guide reordered, handoff count corrected, trigger removed |
-| T1 | Idempotency integration tests (repeat, conflict, concurrent, restart) | IN PROGRESS | `integration_check.py` and CI job written; not yet run |
-| T2 | CI: run seeding and provisioning against an isolated stack; watch `backend/generate_demo_data.py` | IN PROGRESS | `integration_check.py` and CI job written; not yet run |
+| T1 | Idempotency integration tests (repeat, conflict, concurrent, restart) | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
+| T2 | CI: run seeding and provisioning against an isolated stack; watch `backend/generate_demo_data.py` | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23. The CI job has not run yet (needs a push) |
 | T3 | Maven, Python, frontend, Compose validation | DONE | Maven `BUILD SUCCESS`, 70 tests; Python 23 tests; frontend typecheck and build; Compose config; Identity and Patient migrations applied to PostgreSQL 16 |
 | F1 | Frontend review | DONE | Typecheck and build pass, `npm audit` 0 vulnerabilities. No lint script exists. Browser workflows not re-run on this branch |
 | D1 | Docker and deployment review | DONE | Added restart policies; `compose config` shows 19 services, one loopback port, 7 volumes |
