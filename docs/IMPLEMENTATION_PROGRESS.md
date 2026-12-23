@@ -6,7 +6,13 @@ The integration branch `feature/full-compose-integration` starts all Spring serv
 
 **Local regression.** Windows Maven reactor passed 70 tests in 3 minutes 24 seconds. Nine legacy FastAPI tests passed in 67.84 seconds with one existing Starlette deprecation warning. Frontend TypeScript, default and staff builds, Bash syntax and the public-release scan passed.
 
-**Verification pending.** The integration branch adds a separate Linux persistence and workload smoke job alongside the existing full Compose regression. The browser portion is conditional on the frontend's Dockerfile and Nginx configuration being present in the checkout. The frontend worktree is independent. See [startup, backup and rotation instructions](../microservices/FULL_STACK.md).
+**Docker Desktop verification.** Compose v5.8.1 started all 18 backend containers healthy inside the Linux engine. Config Server and Eureka were reachable on the backplane, and Gateway rejected anonymous Patient access. Identity issued all three workload tokens using the expected TLS credentials. Login and refresh, synthetic patient registration, Treatment draft creation and Central Audit ingestion passed. A down/up cycle retained the same signing and Reporting certificates, staff session, patient and Treatment records across seven named volumes.
+
+**Nginx verification.** The production image built read-only from frontend checkpoint `870a077` was healthy on the existing `dialycore` project. Host publication was loopback port 3000 only, and Nginx forwarded an anonymous Patient request to Gateway, which returned `401`. Chrome verified sign-in, patient registration and search, Treatment draft creation, prescription and medication catalog views, and sign-out through the production image. The frontend branch and implementation base were left separate.
+
+**Linux integration.** The dedicated unified job for `0f5066d` passed persistent startup, TLS token issuance, refresh, Scheduling idempotency, independent database volumes, Reporting denial until explicit permission, and a durable Reporting audit after down/up. It ran backend-only because the frontend files were on the separate branch. The existing full Compose regression runs in a separate job. [Linux CI run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51357139604) · [Unified job](https://github.com/WalidAlsafadi/dialycore/actions/runs/51357139604/job/158667527991)
+
+See [startup, backup and rotation instructions](../microservices/FULL_STACK.md).
 
 ## Monthly unit Reporting
 

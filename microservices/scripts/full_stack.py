@@ -234,7 +234,10 @@ def grant_demo(docker, directory, grants):
 
 
 def start(docker, directory, args):
-    if not args.backend_only:
+    if not args.backend_only and args.no_build:
+        run(docker, "image", "inspect", "dialycore-frontend:latest", capture=True,
+            operation="Locate the previously built frontend image")
+    elif not args.backend_only:
         for file in ("Dockerfile", "nginx.conf"):
             if not (ROOT.parent / "frontend" / file).is_file():
                 raise RuntimeError(f"frontend/{file} is missing. Integrate the frontend checkpoint or use --backend-only.")
@@ -251,7 +254,7 @@ def start(docker, directory, args):
                     probe.bind(("127.0.0.1", 3000))
             except OSError as error:
                 raise RuntimeError("Port 3000 is occupied or unavailable. No unrelated service was stopped.") from error
-    wait = ("--wait", "--wait-timeout", "360")
+    wait = ("--detach", "--wait", "--wait-timeout", "360")
     profile = () if args.backend_only else ("--profile", "browser")
     if not args.no_build:
         print("Building unified stack images with one concurrent Compose build.", flush=True)

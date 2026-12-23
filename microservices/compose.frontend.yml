@@ -12,6 +12,7 @@ services:
         condition: service_healthy
   frontend:
     profiles: [browser]
+    image: dialycore-frontend:latest
     build:
       context: ../frontend
       dockerfile: Dockerfile

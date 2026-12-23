@@ -23,14 +23,24 @@ Compose project `dialycore` runs 19 containers. Nginx serves the staff-mode Reac
 From the repository root in PowerShell:
 
 ```powershell
-.\microservices\scripts\start_full_stack.ps1 --initialize --demo-permissions
-.\microservices\scripts\stop_full_stack.ps1
-.\microservices\scripts\start_full_stack.ps1 --no-build
+python microservices/scripts/full_stack.py start --initialize --demo-permissions
+python microservices/scripts/full_stack.py stop
+python microservices/scripts/full_stack.py start --no-build
 ```
 
-Run `--initialize` only the first time. Omit `--demo-permissions` for the original staff grants. Append `--backend-only` on any startup that should omit the browser. Omit `--no-build` after code changes. Bash and WSL can use `python3 microservices/scripts/full_stack.py start --initialize --demo-permissions` and `python3 microservices/scripts/full_stack.py stop`. An independent WSL deployment uses its own configuration and must use the same Docker context across its own restarts.
+Run `--initialize` only the first time. Omit `--demo-permissions` for the original staff grants. Append `--backend-only` on any startup that should omit the browser. Omit `--no-build` after code changes. The `start_full_stack.ps1` and `stop_full_stack.ps1` wrappers are available on systems whose PowerShell policy permits scripts. Bash and WSL can use `python3` in place of `python`. An independent WSL deployment uses its own configuration and must use the same Docker context across its own restarts.
 
-The private configuration defaults to `%LOCALAPPDATA%\DialyCore` in Windows and `$XDG_CONFIG_HOME/DialyCore` or `~/.config/DialyCore` on Linux. Pass an external directory with `python microservices/scripts/full_stack.py --config-dir PATH start ...`. Initialization creates `stack.env`, a signing pair and workload PKI. It refuses to run when the directory exists or when project containers or volumes already exist. Recover missing files from the original private configuration. If initialization stopped before creating `stack.env` and before creating any project storage, move the incomplete directory to a private archive before retrying.
+If the frontend is in a separate worktree, build its published image once and use `--no-build` for the unified restart. From the integration checkout, with the frontend worktree next to it:
+
+```powershell
+python microservices/scripts/full_stack.py start --initialize --backend-only --demo-permissions
+docker build --tag dialycore-frontend:latest ..\dialycore-claude\frontend
+python microservices/scripts/full_stack.py start --no-build
+```
+
+Skip the first command when the backend has already been initialized and built. The usual start command builds the frontend from `../frontend` relative to the Compose files once both changes are in the same checkout.
+
+The private configuration defaults to `%LOCALAPPDATA%\DialyCore` in Windows and `$XDG_CONFIG_HOME/DialyCore` or `~/.config/DialyCore` on Linux. Pass an external directory with `python microservices/scripts/full_stack.py --config-dir PATH start ...`. Initialization creates `stack.env`, a signing pair and workload PKI. It refuses to run when the directory exists or when project containers or volumes already exist. Recover missing files from the original private configuration. If initialization stopped before creating `stack.env` and before creating any project storage, move the incomplete directory to a private archive before retrying. If it stopped after writing the configuration but before enrolling workloads, retry with `--enroll-workloads` in place of `--initialize`.
 
 Identity migrates and seeds its synthetic staff first. Bootstrap enrolls the Treatment Scheduling certificate for lookup and attendance, and a separate Treatment certificate for Audit ingestion. Ordinary restarts verify those enrollments. `--enroll-workloads` explicitly enrolls replacements and preserves revoked rows. Reporting uses a pinned Audit client certificate and the authenticated staff token. Audit is healthy before Reporting starts.
 
@@ -95,7 +105,7 @@ Schedule downtime and back up databases and configuration first. To rotate a dat
 ```powershell
 python microservices/scripts/full_stack.py compose stop patient-service
 python microservices/scripts/full_stack.py compose exec patient-db psql -X -U dialycore_patient -d dialycore_patient -c '\password dialycore_patient'
-.\microservices\scripts\start_full_stack.ps1 --no-build
+python microservices/scripts/full_stack.py start --no-build
 ```
 
 Substitute the service, database and environment key for each owner. Laboratory uses `LAB_DB_PASSWORD`. Staff password rotation requires supervised Identity maintenance to update the selected synthetic account's bcrypt hash and revoke its device sessions, followed by updating the seed value. Existing accounts do not reread their passwords from `stack.env`. The application has no staff password-change flow.
