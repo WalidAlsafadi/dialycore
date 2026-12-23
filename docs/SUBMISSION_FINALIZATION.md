@@ -41,13 +41,13 @@ Gaps found:
 | R7 | Shared identity verification for seeder and RBAC | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
 | R8 | Documentation order, handoff file count, stale CI branch trigger | DONE | Guide reordered, handoff count corrected, trigger removed |
 | T1 | Idempotency integration tests (repeat, conflict, concurrent, restart) | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23 |
-| T2 | CI: run seeding and provisioning against an isolated stack; watch `backend/generate_demo_data.py` | DONE | `integration_check.py` passed on isolated project `dialycore-itest`, 2026-12-23. The CI job has not run yet (needs a push) |
+| T2 | CI: run seeding and provisioning against an isolated stack; watch `backend/generate_demo_data.py` | DONE | `integration_check.py` passed locally and in CI: all three jobs of the PR #6 run passed |
 | T3 | Maven, Python, frontend, Compose validation | DONE | Maven `BUILD SUCCESS`, 70 tests; Python 23 tests; frontend typecheck and build; Compose config; Identity and Patient migrations applied to PostgreSQL 16 |
 | F1 | Frontend review | DONE | Typecheck and build pass, `npm audit` 0 vulnerabilities. No lint script exists. Browser workflows not re-run on this branch |
 | D1 | Docker and deployment review | DONE | Added restart policies; `compose config` shows 19 services, one loopback port, 7 volumes |
 | C1 | Repository cleanup and secret scan | DONE | Only `.env.example` templates tracked; key and token patterns and TODO markers: no matches; release check passed |
 | M1 | README and documentation set | DONE | README rewritten; architecture, database, API, security, deployment, testing and legacy pages added |
-| M2 | Demonstration procedure | IN PROGRESS | `DEMONSTRATION.md` written; the steps are not yet rehearsed on this branch |
+| M2 | Demonstration procedure | DONE | 26 of 26 automated browser steps passed on `dialycore-itest`, 2026-12-24. Not timed with a presenter |
 | G2 | Read-only audit search API (named by the approved contract) | DEFERRED | Needs a decision on which account may hold `audit.read` |
 | G1 | Staff administration API | DEFERRED | No approved routes; large new surface close to the deadline |
 | G3 | Audit delivery from the remaining services | DEFERRED | Needs a worker and workload credential per service |

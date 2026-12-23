@@ -260,3 +260,27 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Approval required:** Push and PR.
 
+### Agent update — 2026-12-24, rehearsal (UTC+02:00)
+
+**Agent:** Claude.
+
+**Task:** Confirm CI after PR #6 and rehearse the demonstration.
+
+**Branch and commit:** PR #6 merged as `55ad480`. This update is a local commit on `chore/submission-readiness-claude`, not pushed.
+
+**Files changed:** `frontend/FINAL_DEMO_WALKTHROUGH.md`, this document and `SUBMISSION_FINALIZATION.md`.
+
+**Commands and tests:** A temporary Playwright script, not committed, drove headless Chrome through walkthrough parts 2 to 8 on `http://127.0.0.1:3100`.
+
+**Results:** 26 of 26 steps passed with no 5xx responses. Earlier runs failed because only `--reporting` grants had been applied (operator error) and because of script selectors. The walkthrough now states both traps. PR #6 CI: all jobs passed. For CI on the merged commit, check the GitHub run `51447609946`.
+
+**Evidence type:** Automated browser run on local Docker Desktop. Not a timed rehearsal by a person; medication discontinuation not exercised.
+
+**Container, database, or synthetic-data impact:** Synthetic records added to `dialycore-itest`; its grants were revoked, it is stopped and its volumes kept. `dialycore-phase3` stopped and restarted, 7 healthy. `dialycore` untouched, 19 healthy.
+
+**Known issues or limitations:** As listed in the checklist. The `dialycore` deployment still runs the older build.
+
+**Next exact action:** Owner decides on rebuilding `dialycore` and which branch is submitted.
+
+**Approval required:** Push of this documentation commit; any merge to `main`; rebuilding `dialycore`.
+
