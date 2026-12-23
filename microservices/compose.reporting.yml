@@ -1,0 +1,41 @@
+# Reporting uses only the staff backplane. It has no database, volume or exposed port.
+services:
+  reporting-service:
+    build:
+      context: .
+      args:
+        MODULE: reporting-service
+    init: true
+    networks: [backplane]
+    environment:
+      APP_BIND_ADDRESS: 0.0.0.0
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVICE_HOSTNAME: reporting-service
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx256m
+      DIALYCORE_STAFF_PUBLIC_KEY: file:/run/identity/public.pem
+    volumes:
+      - type: bind
+        source: ${STAFF_PUBLIC_KEY_FILE:?Set STAFF_PUBLIC_KEY_FILE to the public PEM path}
+        target: /run/identity/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8089/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  gateway:
+    environment:
+      DIALYCORE_REPORTING_ENABLED: "true"
+    depends_on:
+      reporting-service:
+        condition: service_healthy

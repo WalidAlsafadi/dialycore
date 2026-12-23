@@ -24,6 +24,7 @@
         <module>scheduling-service</module>
         <module>audit-service</module>
         <module>laboratory-service</module>
+        <module>reporting-service</module>
     </modules>
     <properties>
         <java.version>21</java.version>

@@ -1,5 +1,11 @@
 # DialyCore implementation progress
 
+## Reporting and Analytics foundation
+
+The optional `compose.reporting.yml` overlay adds a Spring Boot service on the staff backplane. It loads Config Server settings, registers with Eureka and starts without a database, database driver, Flyway migration, data volume or public port. Identity V14 declares unassigned patient-report, unit-report and export permissions. The Linux staff workflow starts the service and verifies health and Eureka registration after the existing Culture scenario. Patient and unit report APIs are separate checkpoints.
+
+**Local verification.** All 66 Maven tests and nine legacy FastAPI tests passed. The FastAPI run took 79.12 seconds with one existing Starlette deprecation warning. Frontend typecheck and both builds passed without frontend source changes. Compose configuration confirmed Reporting uses only the backplane and has no host port or database settings. Bash syntax and public-release scans passed.
+
 ## Culture and Susceptibility
 
 **Verified Linux checkpoint.** At `fe68d24`, Linux CI passed the 66-test Maven reactor, the academic fallback, and all authenticated regression scenarios through Culture. Live checks verified the optional Treatment reference, same-patient ownership, successive immutable report and susceptibility versions, permission boundaries, and rollback on local audit failure. [Linux CI run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51260851863) · [Job log](https://github.com/WalidAlsafadi/dialycore/actions/runs/51260851863/job/158342344371)

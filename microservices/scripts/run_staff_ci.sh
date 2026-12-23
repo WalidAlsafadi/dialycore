@@ -69,3 +69,8 @@ compose+=( -f microservices/compose.laboratory.yml )
 python3 -B microservices/scripts/laboratory_check.py
 python3 -B microservices/scripts/serology_check.py
 python3 -B microservices/scripts/culture_check.py
+
+compose+=( -f microservices/compose.reporting.yml )
+"${compose[@]}" up --build --wait --wait-timeout 240
+"${compose[@]}" exec -T reporting-service curl -fsS http://127.0.0.1:8089/actuator/health
+"${compose[@]}" exec -T reporting-service curl -fsS http://discovery-server:8761/eureka/apps/REPORTING-SERVICE >/dev/null

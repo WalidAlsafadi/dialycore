@@ -1,0 +1,5 @@
+server:
+  port: 8089
+dialycore:
+  staff:
+    enabled: true
