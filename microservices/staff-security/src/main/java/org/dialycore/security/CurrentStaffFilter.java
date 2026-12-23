@@ -22,11 +22,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-final class CurrentStaffFilter extends OncePerRequestFilter {
+public final class CurrentStaffFilter extends OncePerRequestFilter {
     private final RestClient identities;
     private final LoadBalancerClient discovery;
 
-    CurrentStaffFilter(LoadBalancerClient discovery) {
+    public CurrentStaffFilter(LoadBalancerClient discovery) {
         this.discovery = discovery;
         var request = new SimpleClientHttpRequestFactory();
         request.setConnectTimeout(Duration.ofSeconds(2));

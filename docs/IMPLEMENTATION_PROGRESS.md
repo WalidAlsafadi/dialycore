@@ -1,10 +1,20 @@
 # DialyCore implementation progress
 
+## Patient longitudinal Reporting
+
+**Implemented.** `GET /api/reports/patients/{id}` composes paginated appointments, started Treatment sheets with recorded weight and blood pressure, prescribed medication courses, Laboratory investigations, Serology, Cultures and vascular access. Detail pages under `/history/{section}/{parent}` expose authorized laboratory versions, culture susceptibility detail and Treatment complications or interventions. The patient and parent are checked through their owning service. A wrong-patient parent returns `404`. Each owner retains authorization of the forwarded staff identity. Forbidden or unavailable sections contain null records, while a successful empty section contains an empty list. Successful detail and report responses use `Cache-Control: no-store`.
+
+**Audit and export.** Reports and print-preparation requests return data only after Central Audit persists a minimal event. The private Audit route requires the configured Reporting client certificate and the currently authorized staff token. Actor UUID is derived by Audit. `POST /api/reports/patients/{id}/print` returns data for browser printing and requires the additional unassigned export grant. It records a print request. Operating-system print completion is outside the API. This checkpoint adds no patient-specific ABAC. Structured medication administrations, standalone transfusion records and validated adequacy calculations are unavailable. Recorded Treatment measurement fields remain visible as recorded observations.
+
+**Local verification.** Maven passed 68 tests, including owner authorization, projection redaction and distinct unavailable and empty sections. All nine legacy FastAPI tests passed in 141.96 seconds with one existing deprecation warning. Frontend typecheck and both Vite builds passed, with build output directed to temporary directories. Linux integration exercises real Gateway authorization, cross-patient rejection, redacted durable audit and outage behavior.
+
 ## Reporting and Analytics foundation
 
 The optional `compose.reporting.yml` overlay adds a Spring Boot service on the staff backplane. It loads Config Server settings, registers with Eureka and starts without a database, database driver, Flyway migration, data volume or public port. Identity V14 declares unassigned patient-report, unit-report and export permissions. The Linux staff workflow starts the service and verifies health and Eureka registration after the existing Culture scenario. Patient and unit report APIs are separate checkpoints.
 
 **Local verification.** All 66 Maven tests and nine legacy FastAPI tests passed. The FastAPI run took 79.12 seconds with one existing Starlette deprecation warning. Frontend typecheck and both builds passed without frontend source changes. Compose configuration confirmed Reporting uses only the backplane and has no host port or database settings. Bash syntax and public-release scans passed.
+
+**Verified Linux checkpoint.** At `a68441f`, Linux CI passed the 66-test reactor, academic fallback, full staff workflow through Culture, and Reporting health and Eureka registration. [Linux CI run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51293550803) · [Job log](https://github.com/WalidAlsafadi/dialycore/actions/runs/51293550803/job/158450577515)
 
 ## Culture and Susceptibility
 

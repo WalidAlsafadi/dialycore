@@ -30,9 +30,11 @@ issue scheduling-attendance clientAuth
 issue unregistered-workload clientAuth
 issue audit-service serverAuth
 issue treatment-audit clientAuth
+issue reporting-audit clientAuth
 keytool -importcert -noprompt -alias workload-ca -file workload-ca.crt \
     -keystore workload-trust.p12 -storetype PKCS12 -storepass changeit >/dev/null 2>&1
 # Compose binds the files read-only. The host directory stays private and the services run as UID 10001.
 chmod 0444 identity-service.{crt,key} scheduling-service.{crt,key} treatment-service.{crt,key} workload-ca.crt workload-trust.p12
 chmod 0444 treatment-attendance.{crt,key} scheduling-attendance.{crt,key}
 chmod 0444 audit-service.{crt,key} treatment-audit.{crt,key}
+chmod 0444 reporting-audit.{crt,key}

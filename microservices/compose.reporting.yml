@@ -14,6 +14,10 @@ services:
       SERVICE_HOSTNAME: reporting-service
       JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx256m
       DIALYCORE_STAFF_PUBLIC_KEY: file:/run/identity/public.pem
+      SPRING_SSL_BUNDLE_PEM_REPORTINGAUDIT_KEYSTORE_CERTIFICATE: file:/run/secrets/reporting-audit-crt
+      SPRING_SSL_BUNDLE_PEM_REPORTINGAUDIT_KEYSTORE_PRIVATEKEY: file:/run/secrets/reporting-audit-key
+      SPRING_SSL_BUNDLE_PEM_REPORTINGAUDIT_TRUSTSTORE_CERTIFICATE: file:/run/secrets/workload-ca
+    secrets: [reporting-audit-crt, reporting-audit-key, workload-ca]
     volumes:
       - type: bind
         source: ${STAFF_PUBLIC_KEY_FILE:?Set STAFF_PUBLIC_KEY_FILE to the public PEM path}
@@ -39,3 +43,13 @@ services:
     depends_on:
       reporting-service:
         condition: service_healthy
+  audit-service:
+    environment:
+      DIALYCORE_REPORTING_CLIENT_CERTIFICATE: file:/run/secrets/reporting-audit-crt
+    secrets: [reporting-audit-crt]
+
+secrets:
+  reporting-audit-crt:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/reporting-audit.crt
+  reporting-audit-key:
+    file: ${WORKLOAD_PKI_DIR:?Set WORKLOAD_PKI_DIR}/reporting-audit.key
