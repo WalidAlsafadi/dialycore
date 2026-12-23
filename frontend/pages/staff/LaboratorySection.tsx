@@ -24,7 +24,7 @@ type ReportDetail = { report: CultureReport; susceptibilities: Susceptibility[] 
 const statuses = ["PENDING", "PRELIMINARY", "FINAL"];
 
 /** Shows the stored text. UNKNOWN is deliberately styled so it cannot be read as NEGATIVE. */
-function ResultValue({ text }: { text: string }) {
+export function ResultValue({ text }: { text: string }) {
   const style = text.toUpperCase() === "UNKNOWN" ? "border-2 border-dashed border-amber-700 text-amber-800"
     : text.toUpperCase() === "NEGATIVE" ? "border-2 border-solid border-primary text-primary" : "border border-muted-foreground";
   return <span className={`inline-block rounded-md px-2 py-0.5 font-semibold ${style}`}>

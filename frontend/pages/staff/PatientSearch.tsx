@@ -48,7 +48,11 @@ export function PatientContext({ api, staff, patient, onPatient }: StaffSectionP
           <p className="font-semibold">{patient.firstName} {patient.lastName}</p>
           <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
         </div>
-        <Button variant="outline" onClick={() => onPatient(null)}>Change patient</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {staff.permissions.includes("reporting.patient.read") && window.location.hash !== "#/reporting" &&
+            <a href="#/reporting" className="text-sm font-medium text-primary underline">Patient report</a>}
+          <Button variant="outline" onClick={() => onPatient(null)}>Change patient</Button>
+        </div>
       </section>
     );
   }

@@ -96,6 +96,7 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
       <section className={panel}>
         <h2 className="text-lg font-semibold">{patient.firstName} {patient.lastName}</h2>
         <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
+        {can("reporting.patient.read") && <a href="#/reporting" className="text-sm font-medium text-primary underline">Patient report</a>}
         {can("treatment.write") && (
           <Button className="mt-3" disabled={busy} onClick={() => void run(async () => {
             const created = await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId });

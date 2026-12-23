@@ -14,7 +14,7 @@ export type StaffSectionProps = {
   onPatient: (patient: Patient | null) => void;
 };
 
-/** Props for a view bound to one patient. `key` is listed because this project has no React type package. */
+/** Props for a view bound to one patient. */
 export type PatientViewProps = StaffSectionProps & { patient: Patient; key?: string };
 
 export const panel = "rounded-xl border bg-card p-5 shadow-sm";

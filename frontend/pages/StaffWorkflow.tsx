@@ -1,5 +1,5 @@
-import { useEffect, useState, type ComponentType } from "react";
-import { CalendarDays, ClipboardList, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { CalendarDays, ClipboardList, FileBarChart, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "../components/auth/BrandPanel";
 import { Button } from "../components/ui/button";
 import { StaffApi, type Staff } from "../services/staffApi";
@@ -10,6 +10,9 @@ import PrescriptionsSection from "./staff/PrescriptionsSection";
 import SchedulingSection from "./staff/SchedulingSection";
 import { Field, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./staff/shared";
 import "./Login.css";
+
+// Loaded on first use: the charts are a large part of the bundle.
+const ReportingSection = lazy(() => import("./staff/reporting/ReportingSection"));
 
 type Section = {
   id: string;
@@ -28,6 +31,8 @@ const sections: Section[] = [
   { id: "scheduling", label: "Scheduling", icon: CalendarDays, permissions: ["scheduling.read"], component: SchedulingSection },
   { id: "laboratory", label: "Laboratory", icon: FlaskConical,
     permissions: ["laboratory.read", "laboratory.serology.read", "laboratory.culture.read"], component: LaboratorySection },
+  { id: "reporting", label: "Reporting", icon: FileBarChart,
+    permissions: ["reporting.patient.read", "reporting.unit.read"], component: ReportingSection },
 ];
 
 const currentHash = () => window.location.hash.replace(/^#\/?/, "");
@@ -100,9 +105,11 @@ export default function StaffWorkflow() {
       </header>
       <main className="mx-auto grid w-full max-w-6xl content-start gap-4 p-5">
         <TaskStatus task={task} />
-        {active
-          ? <active.component key={active.id} api={api} staff={staff} patient={patient} onPatient={setPatient} />
-          : <p>Your staff role has no workspace in this application.</p>}
+        <Suspense fallback={<p role="status">Loading&hellip;</p>}>
+          {active
+            ? <active.component key={active.id} api={api} staff={staff} patient={patient} onPatient={setPatient} />
+            : <p>Your staff role has no workspace in this application.</p>}
+        </Suspense>
       </main>
     </div>
   );

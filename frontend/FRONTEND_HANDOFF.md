@@ -105,6 +105,44 @@ statically.
   request 401; Gateway stopped and then recreated.
 - Not tested: the backend's own Compose overlay running this image, or the backend commits newer than this branch.
 
+## Reporting & Analytics (branch `feature/frontend-reporting`)
+
+Screens under `pages/staff/reporting/`, in the "Reporting" workspace (`#/reporting`), loaded on first use.
+The selected patient has a "Patient report" link.
+
+| Screen | API | Permission |
+|---|---|---|
+| Patient longitudinal report, paged by `limit`/`offset` | `GET /api/reports/patients/{id}` | `reporting.patient.read` |
+| Result versions, susceptibility, complications, interventions (on request) | `GET .../history/{section}/{parent}[?version=]` | `reporting.patient.read` plus the owner's permission |
+| Monthly unit statistics | `GET /api/reports/unit/monthly/{YYYY-MM}` | `reporting.unit.read` |
+| Print preparation | `POST .../print` on either report | also `reporting.export` |
+
+There is no `reporting.read` permission. None of these is seeded for demo accounts.
+
+- Section statuses AVAILABLE, FORBIDDEN, UNAVAILABLE and NOT_IMPLEMENTED are worded differently. Missing values
+  read "Not recorded" or "Unavailable", never zero, and chart lines break instead of dropping.
+- Charts show stored values only. No rates, percentages, Kt/V, URR or interpretation are calculated.
+- Each report and history request is audited by the backend; nothing is shown if the audit is not acknowledged.
+
+**Printing:** "Prepare print" calls the audited endpoint and shows its response without history controls;
+"Print / Save as PDF" opens the browser dialog. Printing an unprepared report yields only a notice. No server PDF.
+
+**Limitations**
+- The print endpoint returns the summary sections only, so result versions, susceptibility, complications and
+  interventions are on screen but not on paper.
+- The report has no dialysis prescription versions, no patient demographics (taken from the selected patient record)
+  and only a room ID for appointments.
+- One `offset` applies to every section; a page of treatments can be short because drafts are excluded.
+- Patient-specific access control (ABAC) is not implemented.
+
+**Verification (Docker Desktop, 2026-12-23):** `npm ci`, typecheck, default and staff builds and the image build
+passed. The production container was tested against the Reporting backend built from
+`origin/phase-3-spring-microservices` (`eff22b8`) with synthetic data and test-only grants: both reports, all five
+histories with a culture version, pagination, print preparation, empty month, FORBIDDEN sections, 403 after a
+permission was revoked, stopped Laboratory and Scheduling (UNAVAILABLE), stopped Audit (503, nothing shown),
+a phone-width layout, and PDFs printed by headless Edge. Not tested: other browsers' print output, a printer,
+401 expiry on these screens, more than two pages.
+
 ## Backend gaps (no backend code changed)
 
 | Gap | Effect in the UI |
@@ -117,4 +155,4 @@ statically.
 
 ## Not covered by the UI
 
-Linking a treatment sheet to an appointment (needs the workload TLS overlay), attendance delivery status, patient lifecycle and clinical history, vascular access, session events, audit and reporting. Lists show up to 100 entries (appointments can load more).
+Linking a treatment sheet to an appointment (needs the workload TLS overlay), attendance delivery status, patient lifecycle and clinical history, vascular access, session events and audit. Lists show up to 100 entries (appointments can load more).
