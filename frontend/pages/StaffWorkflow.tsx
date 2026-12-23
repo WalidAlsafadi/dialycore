@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
-import { CalendarDays, ClipboardList, FileBarChart, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, FileHeart, FileBarChart, FlaskConical, LogOut, Pill, Users, type LucideIcon } from "lucide-react";
 import { BrandLogo } from "../components/auth/BrandPanel";
 import { Button } from "../components/ui/button";
 import { StaffApi, type Staff } from "../services/staffApi";
+import ClinicalSection from "./staff/clinical/ClinicalSection";
 import LaboratorySection from "./staff/LaboratorySection";
 import MedicationsSection from "./staff/MedicationsSection";
 import PatientsSection from "./staff/PatientsSection";
@@ -25,6 +26,8 @@ type Section = {
 
 const sections: Section[] = [
   { id: "patients", label: "Patients", icon: Users, permissions: ["patient.read", "patient.create"], component: PatientsSection },
+  { id: "clinical", label: "Clinical record", icon: FileHeart,
+    permissions: ["patient.lifecycle.read", "patient.clinical.read", "treatment.access.read"], component: ClinicalSection },
   { id: "prescriptions", label: "Prescriptions", icon: ClipboardList, permissions: ["orders.read"], component: PrescriptionsSection },
   { id: "medications", label: "Medications", icon: Pill,
     permissions: ["orders.read", "orders.catalog.submit", "orders.catalog.approve"], component: MedicationsSection },

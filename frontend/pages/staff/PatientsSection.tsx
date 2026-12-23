@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { StaffApiError } from "../../services/staffApi";
-import { PatientSearch } from "./PatientSearch";
+import { PatientLinks, PatientSearch } from "./PatientSearch";
 import type { Prescription } from "./PrescriptionsSection";
 import { control, Field, grid, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
 import { readMeasurements, stateLabels, TreatmentSheetEditor, type Sheet } from "./TreatmentSheetEditor";
@@ -96,7 +96,7 @@ export default function PatientsSection({ api, staff, patient, onPatient }: Staf
       <section className={panel}>
         <h2 className="text-lg font-semibold">{patient.firstName} {patient.lastName}</h2>
         <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
-        {can("reporting.patient.read") && <a href="#/reporting" className="text-sm font-medium text-primary underline">Patient report</a>}
+        <div className="flex flex-wrap gap-4"><PatientLinks staff={staff} /></div>
         {can("treatment.write") && (
           <Button className="mt-3" disabled={busy} onClick={() => void run(async () => {
             const created = await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId });

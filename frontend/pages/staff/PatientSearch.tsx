@@ -34,6 +34,20 @@ export function PatientSearch({ api, disabled, onOpen }: {
   );
 }
 
+/** Links to the selected patient's other workspaces. */
+export function PatientLinks({ staff }: Pick<StaffSectionProps, "staff">) {
+  const links = [
+    { hash: "#/clinical", label: "Clinical record",
+      permissions: ["patient.lifecycle.read", "patient.clinical.read", "treatment.access.read"] },
+    { hash: "#/reporting", label: "Patient report", permissions: ["reporting.patient.read"] },
+  ];
+  return <>{links
+    .filter(({ hash, permissions }) => window.location.hash !== hash &&
+      permissions.some((code) => staff.permissions.includes(code)))
+    .map(({ hash, label }) => <a key={hash} href={hash} className="text-sm font-medium text-primary underline">{label}</a>)}
+  </>;
+}
+
 /** Patient context for the sections that read or write one patient's records. */
 export function PatientContext({ api, staff, patient, onPatient }: StaffSectionProps) {
   const task = useTask();
@@ -49,8 +63,7 @@ export function PatientContext({ api, staff, patient, onPatient }: StaffSectionP
           <p className="text-sm text-muted-foreground">{patient.hospitalPatientNumber} &middot; Born {patient.dateOfBirth}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {staff.permissions.includes("reporting.patient.read") && window.location.hash !== "#/reporting" &&
-            <a href="#/reporting" className="text-sm font-medium text-primary underline">Patient report</a>}
+          <PatientLinks staff={staff} />
           <Button variant="outline" onClick={() => onPatient(null)}>Change patient</Button>
         </div>
       </section>
