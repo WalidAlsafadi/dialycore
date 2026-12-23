@@ -39,7 +39,8 @@ Accepted frontend limitations: no idle timeout and no TLS inside the container. 
 ### Final demo RBAC milestone — Codex
 
 - Branch: `feature/final-demo-rbac`
-- Latest commit at verification: `d3395dc`
+- Standalone RBAC checkpoint: `d3395dc`
+- Synchronized runtime checkpoint: `594963a`, including integration tip `00f471f` and PR #4.
 - Main change: local synthetic-demo account-level permission provisioning and verification.
 - GitHub Actions Phase 3 run #34: successful, including Spring tests, demo tooling checks, Compose integration, and opt-in staff/security checks.
 - [Run #34](https://github.com/WalidAlsafadi/dialycore/actions/runs/51387762684)
@@ -48,7 +49,9 @@ Codex reported that the shared local demo received 14 audited account overrides:
 
 The shared deployment checks covered clinical records, allergy states, inactive-patient history, vascular access, treatment events, appointment linking, attendance delivery, permission denials, and workload certificate boundaries. Reporting grants used for testing were temporary and were removed afterward. Reporting remains opt-in.
 
-**Integration is still pending.** At the comparison against integration commit `7d99fd0`, the RBAC branch had diverged: two commits ahead and 17 behind, with common ancestor `a9a2e51`. No RBAC pull request existed at that check. Re-fetch and compare before acting because this handoff file itself advances the integration branch.
+The RBAC branch was synchronized by merging the integration tip into it. The frontend and FastAPI trees exactly match integration. Both Linux Phase 3 jobs passed on the synchronized runtime checkpoint. [Synchronized Phase 3 CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/51425137866)
+
+[#5 — Integrate the final local demo RBAC and synthetic cohort](https://github.com/WalidAlsafadi/dialycore/pull/5) is open against `feature/full-compose-integration` and awaits review.
 
 ## 3. Current implementation and architecture
 
@@ -196,3 +199,15 @@ Append a concise entry below whenever an agent completes a milestone, becomes bl
 ```
 
 Do not write vague updates such as "done" or "everything works." Include enough information for another agent to continue without reconstructing the previous chat.
+
+### Agent update — 2026-12-23 22:13 (UTC+02:00)
+
+**Agent** Codex.
+
+**Task and commit** Synchronized `feature/final-demo-rbac` with integration tip `00f471f`. Runtime commit `594963a` preserves the RBAC history, Phase 3 workflow, progress evidence and PR #4. The frontend and FastAPI trees match the integration branch.
+
+**Tests and evidence** Windows Maven `mvn -B -ntp -f microservices/pom.xml verify` passed 70 tests with zero failures, errors or skips. Nine Python demo-tooling tests, the clinical and Reporting RBAC dry-runs, whitespace checks and the public-release scan passed locally. Linux Phase 3 passed both jobs, including P0, the staff Chrome workflow, workload revocation and attendance recovery, Reporting fail-closed behavior and the unified production Nginx Compose workflow. [Linux CI run on the synchronized runtime](https://github.com/WalidAlsafadi/dialycore/actions/runs/51425137866)
+
+**Deployment impact** Synchronization and local testing left shared containers, volumes, synthetic fixtures, credentials and default permission assignments intact. Linux Compose ran in isolated CI.
+
+**PR and next action** Review [PR #5](https://github.com/WalidAlsafadi/dialycore/pull/5), targeting `feature/full-compose-integration`. Merge approval remains with Walid. The shared workstation still needs the frontend-only refresh and integrated browser rehearsal after review. Reporting remains opt-in and patient-specific ABAC remains pending.
