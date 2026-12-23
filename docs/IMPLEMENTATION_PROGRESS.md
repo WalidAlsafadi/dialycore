@@ -1,5 +1,17 @@
 # DialyCore implementation progress
 
+## Final local demo RBAC and workload verification
+
+The `feature/final-demo-rbac` branch descends from demo-data checkpoint `308124c` and deployment checkpoint `a9a2e51`. The local provisioning command applied 14 audited Identity overrides, six for the nurse and eight for the physician. A repeat inserted zero overrides. The administrator retained only `identity.staff.manage`. No role definitions, production defaults, staff credentials or workload material changed. [Exact role matrix and commands](DEMO_DATA_AND_RBAC.md)
+
+The shared owner APIs added one condition, allergy, surgery and emergency contact, one explicit no-known-allergies declaration, one inactive lifecycle history entry, two vascular accesses with one ended, and one complication with one linked intervention. One new Treatment sheet was signed and another remains a draft attached to a cancelled appointment. Two appointments were added. The earlier signed sheet matched its original receipt, and the extension replay made zero fixture writes.
+
+The shared deployment verified the three allergy states, clinical and inactive historical reads, concurrent primary selection and retained access history, linked interventions, staff permission denials, foreign-patient and duplicate appointment link denials, signed-sheet denial, and per-device access and refresh token revocation. Treatment preserved the linked draft during a targeted Scheduling outage, then reached `PENDING` and `DELIVERED` after recovery. The cancelled appointment remained cancelled. Monday MISSED and Wednesday ATTENDED retained their own outcomes.
+
+Authorized patient and monthly reports and print preparation passed using temporary audited nurse overrides. With only Audit stopped, patient report and print requests both failed closed with `503`. They recovered after Audit restarted. Before that check, a request just after Scheduling recovery returned `504` and was retried when the services were available. The verifier now waits for the first authorized report during recovery. Reporting was unassigned again after verification.
+
+The shared Treatment cert passed enrollment verification and lookup and attendance token issuance. The Audit-purpose certificate could neither issue an attendance token nor present the already issued lookup token to Scheduling. The ordinary check replayed with zero fixture writes and all 19 containers healthy. Nine Python tests and the public-release scan passed. Final Linux regression is recorded after the branch run completes.
+
 ## Synthetic demonstration cohort and RBAC
 
 The `feature/demo-data-rbac` branch extends deployment checkpoint `a9a2e51` with an explicitly local, dry-run-first seeder and a private operation journal. It adapted fictional identity literals from the legacy generator and used the owning services' authenticated REST APIs through production Nginx. The running project retains its original database volumes, staff credentials, signing keys and workload certificates. The three existing synthetic staff accounts authenticated as Nurse, Physician and System Administrator. Patient reads were denied to the administrator and anonymous callers were denied. Reporting remained unassigned.

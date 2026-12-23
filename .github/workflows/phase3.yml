@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
   push:
-    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration']
+    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration', 'feature/final-demo-rbac']
     paths: ['microservices/**', 'frontend/**', '.github/workflows/phase3.yml']
   workflow_dispatch:
 
@@ -25,6 +25,10 @@ jobs:
           cache-dependency-path: 'microservices/**/pom.xml'
       - name: Test and package Spring services
         run: mvn -B -ntp -f microservices/pom.xml verify
+      - name: Check demo tooling
+        run: |
+          python3 -B -m unittest discover -s microservices/scripts -p 'test_*demo*.py' -v
+          python3 -B microservices/scripts/final_demo_rbac.py --dry-run
       - name: Build and start Compose stack
         run: docker compose -f microservices/compose.yml up --build --wait --wait-timeout 240
       - name: Run gateway, discovery, configuration, REST, and PostgreSQL checks

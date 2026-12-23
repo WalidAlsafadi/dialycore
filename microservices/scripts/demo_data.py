@@ -434,7 +434,9 @@ def populate(seed):
             name = f"{prefix}/visit{ordinal}"
             occurrence = appointment(seed, name + "/slot", patient_id, room, day, slot=slots[day.isoweekday()]) if room else None
             last = treatment(seed, name, patient_id, day, version["versionId"], index + ordinal,
-                             occurrence, index % 5 == 0 and ordinal == 2, events and index < 4 and ordinal == 2, access)
+                             occurrence, index % 5 == 0 and ordinal == 2,
+                             events and index < 4 and ordinal == 2 and
+                             (name + "/event" in seed.receipts or name + "/sign" not in seed.receipts), access)
         if room:
             appointment(seed, prefix + "/future", patient_id, room, date(2027, 1, 4), slot=slots[1])
             if index == 0:
