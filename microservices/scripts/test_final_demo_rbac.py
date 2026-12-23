@@ -32,18 +32,18 @@ class DemoGrantsTest(unittest.TestCase):
         self.assertNotIn("'demo-admin'", statement)
 
     def test_revocation_is_reported_only_after_it_is_verified(self):
-        with patch("demo_guard.require_synthetic"), \
-                patch("demo_guard.identity_sql", side_effect=['[["demo-nurse","reporting.export"]]', "1"]):
+        closed = '{"closed": [["00000000-0000-0000-0000-000000000001", "reporting.export"]], "removed": []}'
+        with patch("demo_guard.require_synthetic"), patch("demo_guard.identity_sql", side_effect=[closed, "1"]):
             with self.assertRaisesRegex(RuntimeError, "could not be verified"):
                 demo_guard.revoke("docker", None, temporary_only=True)
 
     def test_revocation_only_removes_receipted_allow_overrides(self):
         with patch("demo_guard.require_synthetic"), \
-                patch("demo_guard.identity_sql", side_effect=["[]", "0"]) as sql:
-            demo_guard.revoke("docker", None, temporary_only=True)
-        statement = sql.call_args_list[0].args[2]
+                patch("demo_guard.identity_sql", return_value='{"closed": [], "removed": []}') as sql:
+            self.assertEqual(demo_guard.revoke("docker", None, temporary_only=True), [])
+        statement = sql.call_args.args[2]
         self.assertIn("UPDATE demo_grant_receipt", statement)
-        self.assertIn("AND temporary", statement)
+        self.assertIn("AND g.temporary", statement)
         self.assertIn("AND o.allowed", statement)
 
 

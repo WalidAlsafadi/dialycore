@@ -211,3 +211,28 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 **Deployment impact** Synchronization and local testing left shared containers, volumes, synthetic fixtures, credentials and default permission assignments intact. Linux Compose ran in isolated CI.
 
 **PR and next action** Review [PR #5](https://github.com/WalidAlsafadi/dialycore/pull/5), targeting `feature/full-compose-integration`. Merge approval remains with Walid. The shared workstation still needs the frontend-only refresh and integrated browser rehearsal after review. Reporting remains opt-in and patient-specific ABAC remains pending.
+
+### Agent update — 2026-12-23, finalization (UTC+02:00)
+
+**Agent:** Claude, now the primary full-stack agent. This supersedes the role table in section 6 and the Step 1 and 2 plan above; PR #5 is merged as `7f3e9cf`.
+
+**Task:** Submission readiness. Checklist and findings: [SUBMISSION_FINALIZATION.md](SUBMISSION_FINALIZATION.md).
+
+**Branch and commit:** `chore/submission-readiness-claude`, local only, not pushed. Worktree `dialycore-finalize`. Use `git log` for the tip.
+
+**Files changed:** demonstration tooling and new `demo_guard.py` and `integration_check.py`; Identity migration `V15`; Compose project/port parameters and restart policies; `phase3.yml`; README and documentation.
+
+**Commands and tests:** Python tooling tests 23 passed. Frontend typecheck and build passed. `npm audit` 0 vulnerabilities. Compose configuration validated. Release check passed.
+
+**Results:** `integration_check.py` not yet run, so the new guard, grant, session, outage and idempotency paths are unproven against a real stack.
+
+**Evidence type:** Local static and unit checks only.
+
+**Container, database, or synthetic-data impact:** None on the `dialycore` or `dialycore-phase3` projects.
+
+**Known issues or limitations:** An existing deployment must be rebuilt and marked with `demo_guard.py mark --local-demo` before demonstration grants or seeding work again.
+
+**Next exact action:** Confirm the Maven result, then run the isolated integration check (needs about 4 GB of free Docker memory, or CI after a push).
+
+**Approval required:** Push of this branch; stopping `dialycore-phase3` if the isolated check runs locally.
+

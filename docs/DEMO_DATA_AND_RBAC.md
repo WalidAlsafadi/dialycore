@@ -53,7 +53,7 @@ Every write by these tools requires all of the following, and refuses otherwise:
 - exactly the three demonstration staff accounts, active, each with its expected display name and single role;
 - no patient record outside the reserved `DEMO-` hospital and government identifier namespace.
 
-Run `demo_guard.py mark --local-demo` only when you know the deployment holds synthetic data. The marker records a declaration and these checks. It cannot prove that free-text fields are fictional. If the command refuses because of records outside the namespace, do not delete them. Use a separate empty deployment instead.
+Run `demo_guard.py mark --local-demo` only when you know the deployment holds synthetic data. The marker records your declaration, and that declaration is the main control. The identifier check is a second line only: the current Patient schema already rejects identifiers outside the `DEMO-` format, and neither can prove that names or free text are fictional. If the command refuses, do not delete records or accounts. Use a separate empty deployment instead.
 
 `demo_guard.py check --local-demo` reports the current state without writing.
 

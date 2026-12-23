@@ -137,17 +137,17 @@ def grant(docker, directory, grants, temporary=False):
 def revoke(docker, directory, temporary_only=False, codes=None):
     """Remove overrides that hold an open receipt, then confirm that they are gone. Returns [username, code] pairs."""
     require_synthetic(docker, directory)
-    selected = "revoked_at IS NULL"
+    selected = "g.revoked_at IS NULL"
     if temporary_only:
-        selected += " AND temporary"
+        selected += " AND g.temporary"
     if codes:
         if any(not code.replace(".", "").replace("-", "").isalpha() for code in codes):
             raise RuntimeError("Unexpected permission code.")
-        selected += " AND permission_code IN (" + ", ".join(f"'{code}'" for code in codes) + ")"
-    removed = json.loads(identity_sql(docker, directory, f"""
+        selected += " AND g.permission_code IN (" + ", ".join(f"'{code}'" for code in codes) + ")"
+    result = json.loads(identity_sql(docker, directory, f"""
         WITH closed AS (
-            UPDATE demo_grant_receipt SET revoked_at = clock_timestamp() WHERE {selected}
-            RETURNING run_id, staff_id, permission_code
+            UPDATE demo_grant_receipt g SET revoked_at = clock_timestamp() WHERE {selected}
+            RETURNING g.run_id, g.staff_id, g.permission_code
         ), removed AS (
             DELETE FROM staff_permission_overrides o USING closed c
             WHERE o.staff_id = c.staff_id AND o.permission_code = c.permission_code AND o.allowed
@@ -158,18 +158,22 @@ def revoke(docker, directory, temporary_only=False, codes=None):
             SELECT gen_random_uuid(), 'Local synthetic demo provisioning', 'LOCAL_DEMO_PERMISSION_REMOVED',
                 'SUCCESS', staff_id, run_id, clock_timestamp(), permission_code FROM removed
         )
-        SELECT COALESCE(json_agg(json_build_array(a.username, r.permission_code)
-            ORDER BY a.username, r.permission_code), '[]')
-        FROM removed r JOIN staff_accounts a ON a.staff_id = r.staff_id;
+        SELECT json_build_object(
+            'closed', (SELECT COALESCE(json_agg(json_build_array(staff_id, permission_code)), '[]') FROM closed),
+            'removed', (SELECT COALESCE(json_agg(json_build_array(a.username, r.permission_code)
+                ORDER BY a.username, r.permission_code), '[]')
+                FROM removed r JOIN staff_accounts a ON a.staff_id = r.staff_id));
     """))
-    remaining = identity_sql(docker, directory, f"""
-        SELECT count(*) FROM demo_grant_receipt g JOIN staff_permission_overrides o
-            ON o.staff_id = g.staff_id AND o.permission_code = g.permission_code AND o.allowed
-        WHERE {selected.replace("revoked_at IS NULL", "g.revoked_at IS NULL")};
-    """)
-    if remaining != "0":
-        raise RuntimeError("Demonstration grants could not be verified as removed.")
-    return removed
+    if result["closed"]:
+        # A separate statement, so it observes the committed result of the one above.
+        pairs = ", ".join(f"('{UUID(staff)}'::uuid, '{code}')" for staff, code in result["closed"])
+        remaining = identity_sql(docker, directory, f"""
+            SELECT count(*) FROM staff_permission_overrides
+            WHERE allowed AND (staff_id, permission_code) IN (VALUES {pairs});
+        """)
+        if remaining != "0":
+            raise RuntimeError("Demonstration grants could not be verified as removed.")
+    return result["removed"]
 
 
 def main():
