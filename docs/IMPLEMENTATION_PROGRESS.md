@@ -1,5 +1,13 @@
 # DialyCore implementation progress
 
+## Viral Serology
+
+**Implemented.** The staff Laboratory routes expose `/api/viral-serologies` for manual registration, patient history and detail. The nested `/results` routes record and retrieve results, and `/results/{version}/corrections` appends a correction against the current version. Laboratory V2 creates append-only `viral_serology` and `serology_result_version` tables with unique versions and local ownership constraints. Identity V12 declares separate read, create and correct permissions without seeding grants.
+
+**Clinical boundaries.** HBsAg, anti-HCV and HIV are individual marker labels. The service retains the manually recorded result, including distinct UNKNOWN and NEGATIVE values. Additional result vocabulary and permanent permission assignments remain open. New writes use the existing authenticated ACTIVE-patient check, and the same local outbox pattern captures redacted write and read events. Authorized historical reads remain available after inactivation. Each correction keeps its reason and authenticated actor and preserves the previous version.
+
+**Local verification.** The preceding manual Laboratory checkpoint is already verified at `eb102c3`. The Windows Maven reactor passed 64 tests with zero failures, errors or skips. Nine FastAPI tests passed against disposable SQLite in 41.35 seconds with one Starlette deprecation warning. Frontend typecheck and both Vite builds passed. A populated native PostgreSQL V1 fixture upgraded to V2 with its original Laboratory rows and outbox counts intact. PostgreSQL retained the initial UNKNOWN beside corrected NEGATIVE and rejected a direct update. Python and Bash syntax, Git whitespace and the public-release scan passed. The new Serology scenario is wired after the prior Laboratory regression. Culture work is gated on successful Serology verification in Linux Compose.
+
 ## Laboratory manual investigations and versioned results, 23 December 2026
 
 **Implemented.** The optional `compose.laboratory.yml` overlay adds Laboratory Service and its own PostgreSQL database to the staff stack. Laboratory loads Config Server settings and registers with Eureka. The staff Gateway routes `/api/lab-investigations` when the Laboratory profile is enabled. Investigations support POST, individual GET, and patient history with pagination. Each investigation has a paginated `/results` collection and an individual result route. Record the initial result on the collection and append corrections at `/results/{version}/corrections`, using the current version UUID.

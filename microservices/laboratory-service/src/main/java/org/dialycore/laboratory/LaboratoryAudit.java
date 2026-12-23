@@ -42,7 +42,14 @@ class LaboratoryAudit {
         RESULT_RECORDED("LAB_RESULT_VERSION", true),
         RESULT_CORRECTED("LAB_RESULT_VERSION", true),
         RESULT_READ("LAB_RESULT_VERSION", false),
-        RESULTS_READ("LAB_INVESTIGATION", false);
+        RESULTS_READ("LAB_INVESTIGATION", false),
+        SEROLOGY_CREATED("VIRAL_SEROLOGY", true),
+        SEROLOGY_READ("VIRAL_SEROLOGY", false),
+        SEROLOGIES_READ("VIRAL_SEROLOGY", false),
+        SEROLOGY_RESULT_RECORDED("SEROLOGY_RESULT_VERSION", true),
+        SEROLOGY_RESULT_CORRECTED("SEROLOGY_RESULT_VERSION", true),
+        SEROLOGY_RESULT_READ("SEROLOGY_RESULT_VERSION", false),
+        SEROLOGY_RESULTS_READ("VIRAL_SEROLOGY", false);
 
         private final String entity;
         private final boolean mutation;

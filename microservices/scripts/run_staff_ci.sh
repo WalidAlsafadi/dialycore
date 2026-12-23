@@ -67,3 +67,4 @@ export LAB_DB_PASSWORD="$(openssl rand -hex 24)"
 compose+=( -f microservices/compose.laboratory.yml )
 "${compose[@]}" up --build --wait --wait-timeout 240
 python3 -B microservices/scripts/laboratory_check.py
+python3 -B microservices/scripts/serology_check.py
