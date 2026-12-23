@@ -3,6 +3,7 @@ import { CalendarDays, ClipboardList, FileHeart, FileBarChart, FlaskConical, Log
 import { BrandLogo } from "../components/auth/BrandPanel";
 import { Button } from "../components/ui/button";
 import { StaffApi, type Staff } from "../services/staffApi";
+import AccountSection from "./staff/AccountSection";
 import ClinicalSection from "./staff/clinical/ClinicalSection";
 import LaboratorySection from "./staff/LaboratorySection";
 import MedicationsSection from "./staff/MedicationsSection";
@@ -80,7 +81,9 @@ export default function StaffWorkflow() {
   );
 
   const available = sections.filter(({ permissions }) => permissions.some((code) => staff.permissions.includes(code)));
-  const active = available.find(({ id }) => id === route) ?? available[0];
+  // Every signed-in account can manage its own sessions, so this is outside the permission-filtered list.
+  const onAccount = route === "account";
+  const active = onAccount ? undefined : available.find(({ id }) => id === route) ?? available[0];
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -88,7 +91,8 @@ export default function StaffWorkflow() {
         <div className="flex h-16 items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
           <BrandLogo compact />
           <div className="flex items-center gap-3">
-            <span className="text-right text-sm">{staff.displayName}</span>
+            <a href="#/account" aria-current={onAccount ? "page" : undefined} title="Account security"
+              className="text-right text-sm underline underline-offset-4">{staff.displayName}</a>
             <Button variant="outline" size="sm" disabled={task.busy} onClick={() => void task.run(async () => {
               await api.logout();
               signedOut("");
@@ -109,7 +113,8 @@ export default function StaffWorkflow() {
       <main className="mx-auto grid w-full max-w-6xl content-start gap-4 p-5">
         <TaskStatus task={task} />
         <Suspense fallback={<p role="status">Loading&hellip;</p>}>
-          {active
+          {onAccount ? <AccountSection api={api} staff={staff} patient={patient} onPatient={setPatient} />
+            : active
             ? <active.component key={active.id} api={api} staff={staff} patient={patient} onPatient={setPatient} />
             : <p>Your staff role has no workspace in this application.</p>}
         </Suspense>
