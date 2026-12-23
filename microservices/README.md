@@ -1,6 +1,6 @@
 # DialyCore Phase 3 microservices
 
-This submission adds an isolated Spring Boot stack for Patient Management and Dialysis Treatment. The original React, FastAPI, and SQLite application and its deployment continue to run independently. Use the API and demonstration script to exercise the Spring stack. The existing React frontend has no routing to these Spring services.
+The academic fallback provides an isolated Spring Boot stack for Patient Management and Dialysis Treatment. The original React, FastAPI, and SQLite deployment runs independently. Use the API and demonstration script to exercise the fallback. The unified staff deployment uses its own Nginx-served frontend.
 
 ## Run the demonstration
 
