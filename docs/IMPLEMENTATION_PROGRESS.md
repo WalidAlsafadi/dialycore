@@ -16,6 +16,8 @@
 
 **Local verification.** Maven passed 68 tests, including owner authorization, projection redaction and distinct unavailable and empty sections. All nine legacy FastAPI tests passed in 141.96 seconds with one existing deprecation warning. Frontend typecheck and both Vite builds passed, with build output directed to temporary directories. Linux integration exercises real Gateway authorization, cross-patient rejection, redacted durable audit and outage behavior.
 
+**Verified Linux checkpoint.** At `faddef0`, Linux CI passed the 68-test reactor, academic fallback and all prior staff regressions through Culture, then verified longitudinal Reporting. A staff account with report permission alone could not bypass Patient authorization. The scenario read an authorized Serology result, rejected cross-patient detail access, distinguished an unavailable Laboratory source from empty Treatment history, recorded generation and print-request audits, and returned `503` with Central Audit stopped. [Linux CI run](https://github.com/WalidAlsafadi/dialycore/actions/runs/51296713238) · [Job log](https://github.com/WalidAlsafadi/dialycore/actions/runs/51296713238/job/158461171694)
+
 ## Reporting and Analytics foundation
 
 The optional `compose.reporting.yml` overlay adds a Spring Boot service on the staff backplane. It loads Config Server settings, registers with Eureka and starts without a database, database driver, Flyway migration, data volume or public port. Identity V14 declares unassigned patient-report, unit-report and export permissions. The Linux staff workflow starts the service and verifies health and Eureka registration after the existing Culture scenario. Patient and unit report APIs are separate checkpoints.
