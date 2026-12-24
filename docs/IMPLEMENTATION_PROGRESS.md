@@ -10,6 +10,10 @@ and build passed; `integration_check.py` passed on an isolated project; a tempor
 demonstration steps. Linux CI: [run 51456582014](https://github.com/WalidAlsafadi/dialycore/actions/runs/51456582014)
 passed all three jobs (`verify`, `unified-compose`, `demo-tooling-integration`) on the code of commit `7ccff8f`.
 
+The merged commit `364e675` then failed once in `demo-tooling-integration`: the demo check requested the monthly
+report before Scheduling had rejoined discovery after its outage test. The check now waits for the complete report.
+Three repeat CI runs with the fix passed.
+
 ## Final local demo RBAC and workload verification
 
 The RBAC branch synchronized with integration tip `00f471f` at `594963a`. The merge preserved PR #4's complete frontend tree and the existing FastAPI tree. The synchronized checkout passed nine Python demo-tooling tests, both RBAC dry-runs, the public-release scan, and all 70 Maven tests on Windows with zero failures, errors or skips. Both Linux Phase 3 jobs passed, including the unified persistence smoke through the production Nginx frontend. [Synchronized Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/51425137866) · [Open integration PR](https://github.com/WalidAlsafadi/dialycore/pull/5)
