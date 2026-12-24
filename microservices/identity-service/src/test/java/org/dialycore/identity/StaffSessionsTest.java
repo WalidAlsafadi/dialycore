@@ -79,6 +79,6 @@ class StaffSessionsTest {
     private StaffSessions sessions() {
         var jwk = new RSAKey.Builder((RSAPublicKey) keys.getPublic()).privateKey(keys.getPrivate()).build();
         return new StaffSessions(store, passwords, new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk))),
-                Clock.systemUTC());
+                Clock.systemUTC(), new LoginThrottle(Clock.systemUTC()));
     }
 }

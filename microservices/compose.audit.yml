@@ -60,6 +60,10 @@ services:
       timeout: 4s
       retries: 24
 
+  gateway:
+    environment:
+      DIALYCORE_AUDIT_ENABLED: "true"
+
   treatment-service:
     environment:
       DIALYCORE_AUDIT_DELIVERY_ENABLED: "true"

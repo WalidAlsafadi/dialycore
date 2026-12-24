@@ -28,7 +28,8 @@ overwrite corrections.
 - Recurring schedules, room capacity with date overrides, missed, cancelled and rescheduled appointments
 - Laboratory, viral serology and culture results with versioned corrections
 - Patient and monthly unit reports that fail closed when audit cannot be recorded
-- Staff sign-in with rotating refresh tokens and per-device revocation
+- Staff sign-in with rotating refresh tokens, per-device revocation and throttling of failed attempts
+- Administration of per-account permissions and account activation, and a searchable audit history
 
 ## Technology
 
@@ -49,6 +50,7 @@ flowchart LR
   G --> I[Identity] & P[Patient] & T[Treatment] & S[Scheduling] & O[Orders] & L[Laboratory] & R[Reporting]
   R -->|audit receipt| A[Audit]
   T -->|audit events| A
+  G -->|search| A
 ```
 
 | Service | Responsibility | Database |
@@ -128,10 +130,10 @@ python -B -m unittest discover -s microservices/scripts -p "test_*.py"
 
 ## Known limitations
 
-- No staff or permission administration screen or API. Demonstration grants are applied by a local script.
-- No audit search screen or API. Only Treatment changes and Reporting reads reach the central audit store; other
-  services keep their audit records locally.
-- No patient-specific access control, MFA, login throttling or idle sign-out.
+- Administrators can change permissions and activate accounts, but cannot create accounts or reset passwords.
+- Only Treatment changes and sensitive reads, Reporting reads and audit searches reach the central audit store;
+  other services keep their audit records locally.
+- No patient-specific access control, MFA or idle sign-out.
 - No TLS between the browser and Nginx. The deployment is bound to loopback.
 - Patient reactivation, medication administration records, dialysis adequacy and server-side PDF are not built.
 - FHIR alignment is a future objective.

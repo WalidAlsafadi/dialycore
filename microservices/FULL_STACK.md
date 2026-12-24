@@ -72,6 +72,12 @@ python microservices/scripts/full_stack.py start
 python microservices/scripts/demo_guard.py mark --local-demo
 ```
 
+## Administration and audit
+
+Sign in as `demo-admin` to change another account's permissions or activation. No role holds `audit.read`; grant it
+on the Staff screen to the account that should review history. An existing deployment needs a rebuild so Identity
+applies migration `V16`.
+
 ## Health and logs
 
 ```powershell

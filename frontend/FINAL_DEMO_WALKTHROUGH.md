@@ -1,7 +1,8 @@
 # DialyCore demonstration walkthrough (about 20 minutes)
 
 An academic demonstration with synthetic data only. It is not a clinical system, and the values below are not
-recommendations. Steps follow the screens as built; the timings are estimates, not a timed rehearsal.
+recommendations. Steps follow the screens as built; the timings are estimates for a presenter, not measured. An automated browser run
+of parts 2 to 8 passed on 2026-12-24 on an isolated stack; medication discontinuation was not included.
 
 ## Preparation (do this well before the audience arrives)
 
@@ -44,6 +45,8 @@ Accounts are `demo-nurse`, `demo-physician` and `demo-admin`. Passwords are in t
   --local-demo`. See [run order](../docs/DEMO_DATA_AND_RBAC.md#run-order).
 - Reporting is **not** granted by default: `final_demo_rbac.py --apply --local-demo --reporting`, or
   `full_stack.py start --demo-reporting`. Without it, the Reporting menu is absent; skip part 7.
+- `--reporting` grants **only** Reporting. It does not replace the run without the flag; if the Clinical record
+  menu is missing, that run was skipped.
 
 A button or menu that is missing means the grant is missing.
 
@@ -100,7 +103,7 @@ replacement. "Room capacity is exhausted" means that date and period are full: u
 
 ### 5. Treatment session (5 min)
 
-- **N, Patients:** "New treatment sheet". Select the vascular access, then link today's appointment.
+- **N, Patients:** "New treatment sheet". Select the vascular access, then link today's appointment and confirm; the link is permanent.
 - First save with status In progress **without** choosing a prescription version, to show the refusal.
 - Choose the version, enter start time, pre-treatment weight and blood pressure, leave target weight empty, save.
 - Record a complication and an intervention for it.
@@ -129,14 +132,24 @@ in the PDF; monthly figures are counts.
 ### 8. Security (1 min)
 
 - **N:** click the staff name. Sign in as the nurse in a third window, revoke that session from the first, then
-  click anything in the third window.
-- Optionally sign in as `demo-admin`.
+  open a different menu in the third window (the menu already open does not reload).
+- Continue with part 9.
 
-**Expect:** the revoked window returns to "Your session ended"; the administrator sees "no workspace".
+**Expect:** the revoked window returns to "Your session ended"; the administrator sees only the Staff menu.
+
+### 9. Administration and audit (2 min)
+
+- Sign in as `demo-admin`. **Staff:** open Demo Physician, choose `audit.read`, **Allow**, give a reason, save.
+- **P:** sign out and in again, then open **Audit**. Search the action `SHEET_SIGNED`.
+- **Admin:** set `audit.read` back to **Follow the role**.
+
+**Expect:** the administrator has no clinical menu and cannot change their own account; the change is listed under
+"Recent staff changes"; the physician sees the signed treatment and, after reloading, the search itself.
 
 ## Known limitations (say so if asked)
 
-- No audit viewer or staff administration screen; no patient-specific access control.
+- No account creation or password reset; central audit does not cover every service; no patient-specific access
+  control.
 - No medication administration records, dialysis adequacy or server-side PDF.
 - Allergies, surgeries, events and signed sheets cannot be corrected; a selected access can be replaced, not
   removed; an appointment link cannot be changed; a failed attendance delivery cannot be retried.

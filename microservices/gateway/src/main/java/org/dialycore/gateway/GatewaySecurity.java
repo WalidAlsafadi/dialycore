@@ -44,7 +44,7 @@ class GatewaySecurity {
                                 "/api/lab-investigations", "/api/lab-investigations/**",
                                 "/api/viral-serologies", "/api/viral-serologies/**",
                                 "/api/lab-cultures", "/api/lab-cultures/**",
-                                "/api/reports/**",
+                                "/api/reports/**", "/api/audit/**",
                                 "/api/prescriptions", "/api/prescriptions/**",
                                 "/api/medications", "/api/medications/**",
                                 "/api/schedule-rooms", "/api/schedule-rooms/**",
