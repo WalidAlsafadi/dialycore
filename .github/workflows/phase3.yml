@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['microservices/**', 'frontend/**', 'backend/generate_demo_data.py', '.github/workflows/phase3.yml']
   push:
-    branches: ['phase-3-spring-microservices', 'feature/full-compose-integration']
+    branches: [main, 'phase-3-spring-microservices']
     paths: ['microservices/**', 'frontend/**', 'backend/generate_demo_data.py', '.github/workflows/phase3.yml']
   workflow_dispatch:
 
