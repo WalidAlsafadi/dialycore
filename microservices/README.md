@@ -181,18 +181,18 @@ Config Server uses the native file backend. Compose mounts the versioned YAML co
 
 The broader design has eight business services.
 
-| Service | Milestone | Proposed responsibility |
+| Service | Status | Responsibility |
 |---|---|---|
-| Identity | Planned | Staff accounts, authentication, roles, and stable actor identities |
-| Patient Management | Implemented minimum | Registry, internal UUID and external identifiers, demographics. The full design includes the approved lifecycle and discontinuation reasons, emergency contacts, structured general medical history, status history, and patient merging. |
-| Dialysis Treatment | Implemented minimum | Planned and performed session records, patient validation by REST. The full design includes clinical observations and structured actual-session exceptions. |
-| Orders and Medication | Planned | Dialysis orders, prescriptions, and medication workflow |
-| Scheduling and Resources | Implemented opt-in first checkpoint | Room capacity, recurring schedule versions, dated appointments, explicit exceptions, and protected occurrence lookup. |
-| Laboratory and Diagnostics | Planned | Labs, analyses, culture, and serology |
-| Reporting and Analytics | Planned | Historical patient reports. Role-specific dashboards are deferred. |
-| Clinical Audit | Planned | Append-only clinical trace and the approved audit access model |
+| Identity | Implemented in the staff stack | Staff accounts, sessions, roles, permissions and workload certificates |
+| Patient Management | Implemented | Registry, demographics, lifecycle and clinical background |
+| Dialysis Treatment | Implemented | Planned and performed sessions, treatment sheets, signature, events and vascular access |
+| Orders and Medication | Implemented in the staff stack | Prescriptions, acknowledgments, medication catalog and orders |
+| Scheduling and Resources | Implemented in the staff stack | Room capacity, recurring schedules and dated appointments |
+| Laboratory and Diagnostics | Implemented in the staff stack | Investigations, serology and cultures |
+| Reporting and Analytics | Implemented in the staff stack | Patient history and monthly unit reports |
+| Clinical Audit | Implemented in part | Central append-only events and search |
 
-The only runtime business integration in this milestone is synchronous REST. Events with the Outbox pattern and HL7 FHIR compatibility remain architecture considerations. Neither clinical audit, staff attribution, lifecycle transitions, nor historical reporting are provided by the Spring demo. The milestone omits the patient status field until the approved status values and transitions can be applied together. The two domain APIs have no update or delete operation. Staff names are not accepted as clinical attribution.
+The table describes the whole system. The academic fallback in this guide runs only Patient Management and Dialysis Treatment, without staff identity, audit or update and delete operations; its only business integration is synchronous REST. The [unified deployment](FULL_STACK.md) runs all eight services. HL7 FHIR compatibility remains a future objective.
 
 ### Data ownership
 
@@ -269,8 +269,19 @@ Invoke-RestMethod "$gateway/api/dialysis-sessions?patientId=$($patient.patientId
 
 ## University video walkthrough
 
-1. Show this directory, the dedicated implementation branch, and the architecture diagram. Identify the separate original application.
-2. Launch the stack with the Compose command and show the seven running containers in Docker Desktop.
-3. Open `http://127.0.0.1:8888/patient-service/default` and point out the externalized page size and datasource configuration. Open `http://127.0.0.1:8761` and show the registrations for Gateway, Patient Service, and Treatment Service.
-4. Run the demonstration script or use the PowerShell examples to create and retrieve a patient and a session through Gateway. Show the verified patient number and the unknown-patient rejection from the script.
-5. Show the two PostgreSQL checks at the end of the script. The Patient database contains the patient row, and the Treatment database contains the session and its patient UUID. Show the planned/performed distinction and summarize the remaining services and security boundaries.
+About 20 minutes, in the course's four parts.
+
+| Part | Minutes | Show |
+|---|---|---|
+| Introduction | 2 | The dialysis problem, the objectives and the eight services |
+| Documentation | 7 | The project PDF: revised feature list, architecture diagram, Gateway, Registry, Config Server, data ownership, the Create and Read endpoints and the Treatment-to-Patient sequence |
+| Spring Boot implementation | 6 | Patient and Treatment controllers, repositories and schema; the discovery-backed lookup; Gateway routes and the configuration repository |
+| Docker Desktop | 5 | Steps below |
+
+For the Docker Desktop part:
+
+1. Start the stack with the Compose command and show the seven running containers.
+2. Open `http://127.0.0.1:8888/patient-service/default` for externalized configuration and `http://127.0.0.1:8761` for the Gateway, Patient and Treatment registrations.
+3. Run the demonstration script, or the PowerShell examples, to create and read a patient and a session through the Gateway. Show the verified patient number and the unknown-patient rejection.
+4. Show the two PostgreSQL checks at the end of the script: the patient row in one database, the session with its patient UUID in the other.
+5. Optionally show the [unified deployment](FULL_STACK.md) running all eight services.

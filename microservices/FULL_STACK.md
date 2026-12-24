@@ -14,7 +14,7 @@ Compose project `dialycore` runs 19 containers. Nginx serves the staff-mode Reac
 
 - Docker Desktop with Linux containers on Windows, or a local Linux Docker engine. Use Compose v2.40 or later. The unified overlay removes the fallback stack's host ports using Compose merge syntax. [Compose merge reference](https://docs.docker.com/reference/compose-file/merge/)
 - Python 3.10 or later, OpenSSL, a JDK with `keytool`, and Bash for certificate generation. On Windows, Git for Windows provides Bash and OpenSSL. Set `JAVA_HOME` to the JDK directory if `keytool` is absent from PATH.
-- The checkout needs the matching `frontend/Dockerfile` and `frontend/nginx.conf`. The Nginx contract listens on 8080, serves `/healthz` and resolves Gateway via Docker DNS. Use `--backend-only` until that frontend checkpoint is integrated.
+- `frontend/Dockerfile` and `frontend/nginx.conf` build the browser service. Nginx listens on 8080, serves `/healthz` and resolves the Gateway through Docker DNS. Use `--backend-only` to leave it out.
 - Budget roughly 6–8 GiB for Docker as a starting allocation. The 19 healthy containers used about 3.28 GiB combined in one Docker Desktop snapshot. Java heap caps remain the same. Compose builds one image at a time, reuses Maven and Docker layers, and can skip building on restart.
 - Check `docker context show` and `docker ps`. Free port 3000 through the owner of any conflicting process. The startup script reports a conflict and leaves other projects alone.
 
@@ -29,16 +29,6 @@ python microservices/scripts/full_stack.py start --no-build
 ```
 
 Run `--initialize` only the first time. Omit `--demo-permissions` for the original staff grants. Append `--backend-only` on any startup that should omit the browser. Omit `--no-build` after code changes. The `start_full_stack.ps1` and `stop_full_stack.ps1` wrappers are available on systems whose PowerShell policy permits scripts. Bash and WSL can use `python3` in place of `python`. An independent WSL deployment uses its own configuration and must use the same Docker context across its own restarts.
-
-If the frontend is in a separate worktree, build its published image once and use `--no-build` for the unified restart. From the integration checkout, with the frontend worktree next to it:
-
-```powershell
-python microservices/scripts/full_stack.py start --initialize --backend-only --demo-permissions
-docker build --tag dialycore-frontend:latest ..\dialycore-claude\frontend
-python microservices/scripts/full_stack.py start --no-build
-```
-
-Skip the first command when the backend has already been initialized and built. The usual start command builds the frontend from `../frontend` relative to the Compose files once both changes are in the same checkout.
 
 The private configuration defaults to `%LOCALAPPDATA%\DialyCore` in Windows and `$XDG_CONFIG_HOME/DialyCore` or `~/.config/DialyCore` on Linux. Pass an external directory with `python microservices/scripts/full_stack.py --config-dir PATH start ...`. Initialization creates `stack.env`, a signing pair and workload PKI. It refuses to run when the directory exists or when project containers or volumes already exist. Recover missing files from the original private configuration. If initialization stopped before creating `stack.env` and before creating any project storage, move the incomplete directory to a private archive before retrying. If it stopped after writing the configuration but before enrolling workloads, retry with `--enroll-workloads` in place of `--initialize`.
 
@@ -145,4 +135,4 @@ Archive the originals privately. Install the replacement signing pair together a
 
 ## Verification scope and known gaps
 
-This is an academic synthetic-data deployment. FastAPI mode and the academic fallback retain their own launch and storage. The production Nginx image was verified using the separately published frontend checkpoint. Reporting and patient-history screens, a dedicated prescription acknowledgment read API, an integrated staff directory and patient-specific ABAC remain pending. Reporting grants remain opt-in. [Implementation progress](../docs/IMPLEMENTATION_PROGRESS.md)
+This is an academic synthetic-data deployment. The FastAPI application and the academic fallback keep their own startup and storage. Reporting grants are opt-in, and there is no patient-specific access control. See the [known limitations](../README.md#known-limitations) and [implementation progress](../docs/IMPLEMENTATION_PROGRESS.md).

@@ -6,6 +6,15 @@ Hemodialysis unit records and workflow management, built as Spring Boot microser
 > This is an academic implementation that uses synthetic data only. It is not a certified medical device, gives no
 > medical advice and makes no compliance or production-readiness claim.
 
+Course project for Advanced Software Engineering (ICTS 6302), MSc IT, Islamic University of Gaza.
+
+| Start here | |
+|---|---|
+| Run the full system | [Run it](#run-it) |
+| Run the two-service academic minimum | [Academic guide](microservices/README.md) |
+| Feature list and status | [Feature list](docs/FEATURE_LIST.md) |
+| Demonstrate it | [Demonstration](docs/DEMONSTRATION.md) |
+
 ## Problem
 
 A dialysis unit repeats the same treatment for the same patients several times a week. It has to coordinate room
@@ -67,6 +76,16 @@ flowchart LR
 Details: [architecture](docs/ARCHITECTURE.md), [database design](docs/DATABASE_DESIGN.md),
 [API](docs/API_DOCUMENTATION.md), [security](docs/SECURITY.md).
 
+## Service communication
+
+- The browser reaches only Nginx, which forwards `/api/` to the Gateway. The Gateway finds services through Eureka,
+  and services load their settings from the Config Server.
+- Services call each other over REST and keep no foreign keys across databases. For example, Treatment confirms a
+  patient with the Patient service before saving a session.
+- Treatment delivers its audit events to Audit through an outbox with retries. Reporting waits for Audit to record a
+  report before returning it.
+- Calls that carry service authority use mutual TLS with enrolled certificates.
+
 ## Authentication and authorization
 
 Identity issues five-minute RS256 access tokens and rotating refresh tokens tied to a device session of up to
@@ -100,6 +119,16 @@ python microservices/scripts/full_stack.py start --no-build
 
 See [deployment](docs/DEPLOYMENT.md) for upgrades, backup and troubleshooting.
 
+The academic minimum (Gateway, Config Server, Eureka, Patient, Treatment and two databases) needs only Docker:
+
+```powershell
+docker compose -f microservices/compose.yml up --build --wait --wait-timeout 240
+```
+
+```powershell
+python microservices/scripts/demo.py
+```
+
 ## Synthetic demonstration accounts
 
 | Account | Role |
@@ -114,7 +143,8 @@ Passwords are generated per deployment. Read `DEMO_NURSE_PASSWORD`, `DEMO_PHYSIC
 ## Demonstration data
 
 [Demo data and permissions](docs/DEMO_DATA_AND_RBAC.md) seeds 32 fictional patients through the real APIs and
-adds the clinical grants. The [walkthrough](docs/DEMONSTRATION.md) lists what to show.
+adds the clinical grants. All names, identifiers and clinical values are generated; none comes from a real person or
+facility. The [walkthrough](docs/DEMONSTRATION.md) lists what to show.
 
 ## Tests
 
@@ -138,6 +168,14 @@ python -B -m unittest discover -s microservices/scripts -p "test_*.py"
 - Patient reactivation, medication administration records, dialysis adequacy and server-side PDF are not built.
 - FHIR alignment is a future objective.
 
+## Future improvements
+
+- Central audit delivery from every service, with export and integrity verification.
+- Account creation, password reset, MFA and patient-specific access rules.
+- A reviewed patient reactivation workflow.
+- Medication administration records, dialysis adequacy and server-side PDF output.
+- HL7 FHIR resources at the integration boundary.
+
 ## Repository layout
 
 [Repository structure](REPO_STRUCTURE.md). The earlier FastAPI application and its
@@ -155,7 +193,7 @@ python scripts/public_release_check.py
 
 The scanner reports safe path/reason labels without printing matched file contents. See [SECURITY.md](SECURITY.md) for private reporting guidance.
 
-To publish without inherited private history, follow [Creating the clean public repository](docs/public-release.md). Do not change the visibility of a repository whose history may contain private files.
+Do not change the visibility of a repository whose history may contain private files.
 
 ## Contributing
 

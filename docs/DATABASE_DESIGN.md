@@ -41,4 +41,4 @@ erDiagram
 - `audit_event` rejects `UPDATE`, `DELETE` and `TRUNCATE` by trigger.
 - Results are corrected by inserting a new version that keeps the original.
 
-The legacy SQLite schema in [db/schema.sql](db/schema.sql) belongs to the FastAPI application only.
+The legacy SQLite schema, defined in `backend/app/db/models.py`, belongs to the FastAPI application only.

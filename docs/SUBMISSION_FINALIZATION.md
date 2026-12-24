@@ -54,3 +54,12 @@ Gaps found:
 | G5, G6 | Reactivation workflow, login throttling | DEFERRED | Documented limitations |
 | G6 | Sign-in throttling | DONE | Unit tests and `integration_check.py` |
 | G5 | Patient reactivation | DEFERRED | Needs an approved review workflow |
+
+## Academic package outside this repository
+
+| Deliverable | Status |
+|---|---|
+| Single PDF: cover page, then GitHub and video links on page two, then documentation | Not prepared here |
+| Revised Phase 1 feature list in the PDF | Source: [FEATURE_LIST.md](FEATURE_LIST.md); compare with the Phase 1 submission |
+| About 20-minute video (2 introduction, 7 documentation, 6 implementation, 5 Docker Desktop) | Not recorded |
+| Public video link | Does not exist yet |

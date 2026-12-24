@@ -26,11 +26,9 @@ frontend/
 docs/
   api/                     API notes
   architecture/            System overview and ERD
-  db/                      Schema ownership guidance
   requirements/            Workflows and role model
 infra/
-  docker/                  Local Compose setup
-  scripts/                 Demo generation helpers
+  docker/                  Local Compose setup for the FastAPI application
 scripts/
   public_release_check.py  Candidate-file privacy/release scan
 .github/

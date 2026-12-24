@@ -310,3 +310,20 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Approval required:** Merge to `main`; rebuilding `dialycore`; deleting test volumes.
 
+### Agent update — 2026-12-24, final public release cleanup (UTC+02:00)
+
+**Agent:** Claude. **Branch:** `chore/final-public-release`, from `phase-3-spring-microservices` (`9170068`).
+
+**Recovery checkpoint:** annotated tag `pre-release-cleanup` at `9170068`.
+
+**Removed:** `infra/scripts/init_db.sh` and `seed_db.sh` (identical, unreferenced); `docs/public-release.md` (private-to-public export procedure, no longer applicable); `docs/db/schema.sql` (comments only); root `package-lock.json` (no packages).
+
+**Kept on purpose:** the FastAPI application, its Compose files, `Dockerfile` and `render.yaml`. The submission specification requires its nine tests, the approved contract protects it as the fallback, and `dialycore.vercel.app` runs on it. The two-service academic stack is kept as the course minimum.
+
+**Dependencies:** `python-jose` (critical, no fix) replaced by PyJWT. Tomcat 11.0.29, HttpClient5 5.6.4, HttpCore5 5.4.3, HttpClient 4.5.14 and Guava 33.7.2 pinned. OSV reported no advisories for the 243 Java dependencies afterwards; `pip-audit` and `npm audit` reported none. Container base images were not scanned.
+
+**Local verification:** Maven `verify` passed; 23 tooling tests; 9 FastAPI tests; frontend typecheck and both builds; three Compose files validate; public-release scan passed.
+
+**Local `dialycore` deployment:** 19 of 19 containers healthy on the pre-cleanup images (same application code). Row counts unchanged apart from migrations `V15` and `V16`. Database dumps are outside the repository in the user profile. The deployment is not marked synthetic. A rebuild failed because Docker Desktop's registry proxy refused connections.
+
+**Next exact action:** Open the pull request to `main`, wait for CI, merge, verify `main`, tag `v1.0.0-academic`.
