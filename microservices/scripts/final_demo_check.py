@@ -295,9 +295,12 @@ def reporting(docker, directory, api, profiles, patient, outage):
             return data
         report = wait_for(ready_report, "Reporting did not become ready for an authorized patient report.")
         require(report["sections"]["treatments"]["records"], "The authorized patient report omitted Treatment history.")
-        unit = api.call("nurse", "/api/reports/unit/monthly/2026-12")
-        require(unit["treatments"]["status"] == "AVAILABLE" and unit["appointments"]["status"] == "AVAILABLE",
-                "The report is missing an authorized monthly summary.")
+        def complete_month():
+            unit = api.call("nurse", "/api/reports/unit/monthly/2026-12")
+            available = all(unit[name]["status"] == "AVAILABLE" for name in ("treatments", "appointments"))
+            return unit if available else None
+        # Scheduling may still be rejoining discovery after its outage check.
+        wait_for(complete_month, "The report is missing an authorized monthly summary.")
         api.call("nurse", path + "/print", "POST")
         if outage:
             with service_outage(docker, directory, "audit-service"):
