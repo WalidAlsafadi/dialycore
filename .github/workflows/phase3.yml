@@ -82,7 +82,16 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Seed, provision, verify and check idempotency on a disposable stack
-        run: python3 -B microservices/scripts/integration_check.py "$RUNNER_TEMP/dialycore-itest/config"
+        run: |
+          set -o pipefail
+          python3 -B -u microservices/scripts/integration_check.py "$RUNNER_TEMP/dialycore-itest/config" 2>&1 | tee "$RUNNER_TEMP/integration.log"
+      - name: Report the failing lines
+        if: failure()
+        run: |
+          tail=$(grep -vE '^#[0-9]+ ' "$RUNNER_TEMP/integration.log" | tail -n 30 | cut -c1-300)
+          tail=${tail//'%'/'%25'}
+          tail=${tail//$'\n'/'%0A'}
+          echo "::error title=Integration check output::$tail"
       - name: Inventory on failure
         if: failure()
         run: docker ps -a --filter label=com.docker.compose.project=dialycore-itest
