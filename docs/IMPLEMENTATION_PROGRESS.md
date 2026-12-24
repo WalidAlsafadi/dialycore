@@ -14,6 +14,10 @@ The merged commit `364e675` then failed once in `demo-tooling-integration`: the 
 report before Scheduling had rejoined discovery after its outage test. The check now waits for the complete report.
 Three repeat CI runs with the fix passed.
 
+Published commit `006756f` passed CI on `phase-3-spring-microservices`
+([run 51576331431](https://github.com/WalidAlsafadi/dialycore/actions/runs/51576331431)). The nine original FastAPI
+tests passed locally on the same code with disposable databases, and `backend/` is unchanged from `main`.
+
 ## Final local demo RBAC and workload verification
 
 The RBAC branch synchronized with integration tip `00f471f` at `594963a`. The merge preserved PR #4's complete frontend tree and the existing FastAPI tree. The synchronized checkout passed nine Python demo-tooling tests, both RBAC dry-runs, the public-release scan, and all 70 Maven tests on Windows with zero failures, errors or skips. Both Linux Phase 3 jobs passed, including the unified persistence smoke through the production Nginx frontend. [Synchronized Linux CI](https://github.com/WalidAlsafadi/dialycore/actions/runs/51425137866) · [Open integration PR](https://github.com/WalidAlsafadi/dialycore/pull/5)
