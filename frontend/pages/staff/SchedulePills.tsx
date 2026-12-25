@@ -1,3 +1,4 @@
+import { periodLabel } from "./shared";
 import { useEffect, useState } from "react";
 import type { Room } from "./Rooms";
 import type { PatientViewProps } from "./shared";
@@ -41,7 +42,7 @@ export function SchedulePills({ api, staff, patient }: PatientViewProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 mt-2" aria-label="Recurring schedule">
       {ordered.map((slot) => <span key={slot.slotId} className={pill(slot.period)}>{days[slot.dayOfWeek - 1]}</span>)}
-      {periods.map((period) => <span key={period} className={pill(period)}>Period {period}</span>)}
+      {periods.map((period) => <span key={period} className={pill(period)}>{periodLabel(period)}</span>)}
       {roomNames.map((name) => name && <span key={name}
         className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border">
         {name}</span>)}

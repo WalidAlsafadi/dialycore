@@ -166,3 +166,6 @@ export function ConfirmButton({ label, prompt, disabled, onConfirm }: {
     </span>
   );
 }
+
+/** Shows the unit's period codes, such as PERIOD-1 or 1, as "Period 1"; any other code as written. */
+export const periodLabel = (period: string) => /^(PERIOD-)?\d+$/.test(period) ? `Period ${period.replace("PERIOD-", "")}` : period;

@@ -1,14 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import type { Prescription } from "./PrescriptionsSection";
 import { unavailable, useRelated, type Access, type Condition, type Order } from "./related";
-import { age, type PatientViewProps, type StaffSectionProps } from "./shared";
+import { periodLabel, age, type PatientViewProps, type StaffSectionProps } from "./shared";
 
 const genders: Record<string, string> = { FEMALE: "Female", MALE: "Male", OTHER: "Other", UNKNOWN: "Unknown" };
 type Sheet = { sessionId: string; state: string; startedAt: string | null; signedAt: string | null };
 type Appointment = { occurrenceId: string; appointmentDate: string; period: string; status: string };
 type Allergy = { id: string; substance: string; reaction: string };
-
-export const periodLabel = (period: string) => period.replace(/^PERIOD-/, "Period ");
 
 function Facts({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
@@ -38,6 +36,7 @@ function Overview({ api, staff, patient }: PatientViewProps) {
   const allergy = useRelated<{ allergyStatus: string }>(api, staff, "patient.clinical.read", `/patients/${id}/allergy-status`);
 
   const today = new Date().toLocaleDateString("en-CA");
+  const active = orders?.filter((entry) => entry.courseStatus === "PRESCRIBED");
   const order = versions?.find(({ status }) => status === "ISSUED");
   const access = accesses?.find((entry) => entry.isPrimary && !entry.endedDate);
   const last = sheets?.map((sheet) => sheet.startedAt).filter(Boolean).sort().pop();
@@ -70,9 +69,9 @@ function Overview({ api, staff, patient }: PatientViewProps) {
         ["Allergies", recorded(allergies, allergyText)],
         ["Conditions", recorded(conditions, () => conditions!.map((entry) => entry.conditionName).join(", ") || "None recorded")],
       ]} />
-      <Facts title="Medications" rows={orders ? orders.filter((entry) => entry.courseStatus === "ACTIVE")
-        .map((entry) => [entry.drugNameSnapshot, `${entry.prescribedDose} ${entry.doseUnit}, ${entry.frequency}`])
-        : [["Active orders", unavailable(orders)]]} />
+      <Facts title="Medications" rows={active?.length
+        ? active.map((entry) => [entry.drugNameSnapshot, `${entry.prescribedDose} ${entry.doseUnit}, ${entry.frequency}`])
+        : [["Active orders", recorded(orders, () => "None")]]} />
     </div>
   );
 }

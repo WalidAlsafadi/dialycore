@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { periodPattern, RoomSelect, type Room } from "./Rooms";
-import {
+import { periodLabel,
   control, Field, formatInstant, grid, optional, panel, staffName, TaskStatus, useTask, value,
   type PatientViewProps,
 } from "./shared";
@@ -52,7 +52,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
   const selected = occurrences?.find(({ occurrenceId }) => occurrenceId === selectedId);
   const roomName = (id: string) => rooms.find(({ roomId }) => roomId === id)?.roomName ?? `room ${id.slice(0, 8)}`;
   const describe = (entry: Occurrence) =>
-    `${weekdays[weekday(entry.appointmentDate) - 1]} ${entry.appointmentDate} · ${entry.period} · ${roomName(entry.roomId)}`;
+    `${weekdays[weekday(entry.appointmentDate) - 1]} ${entry.appointmentDate} · ${periodLabel(entry.period)} · ${roomName(entry.roomId)}`;
 
   async function loadOccurrences(offset = 0) {
     const page = await api.request<Occurrence[]>(
@@ -101,7 +101,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
         <h3 className="text-sm font-semibold">Weekly slots in version {view.schedule.version}</h3>
         <ul className="divide-y text-sm">
           {view.slots.map((slot) => <li key={slot.slotId} className="py-2">
-            {weekdays[slot.dayOfWeek - 1]} &middot; {slot.period} &middot; {roomName(slot.roomId)} &middot; {slot.plannedDurationHours} h planned
+            {weekdays[slot.dayOfWeek - 1]} &middot; {periodLabel(slot.period)} &middot; {roomName(slot.roomId)} &middot; {slot.plannedDurationHours} h planned
           </li>)}
         </ul>
         {has("scheduling.book") && (
@@ -115,7 +115,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
               <label htmlFor="slot-booking">Slot</label>
               <select id="slot-booking" name="slotId" className={control} required>
                 {view.slots.map((slot) => <option key={slot.slotId} value={slot.slotId}>
-                  {weekdays[slot.dayOfWeek - 1]} {slot.period}
+                  {weekdays[slot.dayOfWeek - 1]} {periodLabel(slot.period)}
                 </option>)}
               </select>
             </div>

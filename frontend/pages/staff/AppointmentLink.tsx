@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { StaffApiError, type StaffApi, type Staff } from "../../services/staffApi";
 import { Card, Confirmation } from "./clinical/common";
-import { control, formatInstant, TaskStatus, useTask, value } from "./shared";
+import { periodLabel, control, formatInstant, TaskStatus, useTask, value } from "./shared";
 import type { Sheet } from "./TreatmentSheetEditor";
 
 type Occurrence = { occurrenceId: string; appointmentDate: string; period: string; status: string; roomId: string };
@@ -49,7 +49,7 @@ export function AppointmentLink({ api, staff, sheet, busy, onLink }: {
   const started = sheet.state !== "DRAFT";
 
   const describe = (entry: Occurrence) =>
-    `${entry.appointmentDate} · ${entry.period} · ${rooms[entry.roomId] ?? `room ${entry.roomId.slice(0, 8)}`}`;
+    `${entry.appointmentDate} · ${periodLabel(entry.period)} · ${rooms[entry.roomId] ?? `room ${entry.roomId.slice(0, 8)}`}`;
 
   async function refresh() {
     // Delivery first: if it is delivered, the appointment read afterwards already shows the result.

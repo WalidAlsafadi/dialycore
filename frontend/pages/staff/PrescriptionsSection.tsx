@@ -133,7 +133,7 @@ function DoctorOrder(props: PatientViewProps) {
     `/vascular-accesses?patientId=${patient.patientId}&limit=100`);
   const orders = useRelated<Order[]>(api, staff, "orders.read", `/medication-orders?patientId=${patient.patientId}&limit=100`);
   const access = accesses?.find((entry) => entry.isPrimary && !entry.endedDate);
-  const active = orders?.filter((entry) => entry.courseStatus === "ACTIVE");
+  const active = orders?.filter((entry) => entry.courseStatus === "PRESCRIBED");
 
   async function load() {
     const found = await api.request<Prescription[]>(`/prescriptions?patientId=${patient.patientId}&limit=100`);

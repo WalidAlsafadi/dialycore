@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
-import {
+import { periodLabel,
   control, Field, formatInstant, grid, panel, staffName, TaskStatus, useTask, value, type StaffSectionProps,
 } from "./shared";
 
@@ -51,7 +51,7 @@ export function Rooms({ api, staff, rooms, reload }: Pick<StaffSectionProps, "ap
         {overrides.entries.length === 0 && <p>None recorded; the room's machine count applies.</p>}
         <ul className="divide-y">
           {overrides.entries.map((entry) => <li key={entry.overrideId} className="py-2">
-            {entry.period}: {entry.availableMachines} available &middot; {entry.reason} &middot; {formatInstant(entry.createdAt)} by {staffName(staff, entry.createdByUserId)}
+            {periodLabel(entry.period)}: {entry.availableMachines} available &middot; {entry.reason} &middot; {formatInstant(entry.createdAt)} by {staffName(staff, entry.createdByUserId)}
             {entry.capacityConflict && <strong className="block text-destructive">
               Existing bookings exceed this capacity. None were cancelled.
             </strong>}
