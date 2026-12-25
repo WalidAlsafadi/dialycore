@@ -343,3 +343,10 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 **CI:** all jobs passed on `4b43835` (same code as the branch head; later commits change only documentation and images).
 
 **Next exact action:** owner reviews `docs/UI_RESTORATION.md`. Do not merge or rebuild the shared deployment before that. After approval: merge this branch into PR #7, merge to `main`, verify and tag `v1.0.0-academic`.
+
+## Review build (25 December 2026)
+
+Branch `feature/review-build` adds staff account management, patient statuses, the Doctor's Order sheet, the day
+schedule, professional synthetic identifiers and a loader for a full synthetic unit. It runs as a separate stack
+on port 3100 and is **waiting for the owner's review: do not merge or release it**. Features, evidence, limitations
+and launch commands are in [REVIEW_BUILD.md](REVIEW_BUILD.md).

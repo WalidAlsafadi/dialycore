@@ -83,3 +83,9 @@ as nurse, physician, administrator and at 375 px with no console errors, failed 
 dashboard figures for December 2026 (37 patients at the time of the last run, 40 booked and 34 attended appointments, 34 started and 30
 completed treatments, 2 complications) matched direct SQL counts. The frontend image itself was not rebuilt
 locally (Docker Desktop's registry proxy refused connections); CI builds it.
+
+## Follow-up in the review build
+
+The review build restores the patient table's status column and the per-day room and period view, adds Overview and
+Vascular Access tabs, and lays out the Doctor's Order like the original sheet. This supersedes the matching rows in
+the difference tables above. Current screenshots and remaining differences: [REVIEW_BUILD.md](REVIEW_BUILD.md).

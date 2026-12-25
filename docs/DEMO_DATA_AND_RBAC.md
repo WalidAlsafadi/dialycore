@@ -113,3 +113,8 @@ If a run is interrupted, rerun the same command with the same configuration. A k
 - The published frontend checkpoint may not expose all owner records. Reporting and Patient History UI development is separate.
 
 See [implementation progress](IMPLEMENTATION_PROGRESS.md) for the generated counts and live verification.
+
+## Full synthetic unit
+
+`microservices/scripts/realistic_data.py` loads a larger, varied unit (staff, patients and every module's history)
+into a separate synthetic deployment, through the services only. See [REVIEW_BUILD.md](REVIEW_BUILD.md).

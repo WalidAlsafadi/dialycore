@@ -35,7 +35,7 @@ export default function StaffLogin({ notice, onSubmit }: {
               <Label htmlFor="username">Username</Label>
               <div className="login-input-wrap">
                 <User aria-hidden="true" />
-                <Input id="username" name="username" autoComplete="username" placeholder="demo-nurse"
+                <Input id="username" name="username" autoComplete="username" placeholder="name.surname"
                   disabled={task.busy} required />
               </div>
             </div>

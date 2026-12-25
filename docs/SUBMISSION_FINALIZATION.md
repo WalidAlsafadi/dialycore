@@ -63,3 +63,10 @@ Gaps found:
 | Revised Phase 1 feature list in the PDF | Source: [FEATURE_LIST.md](FEATURE_LIST.md); compare with the Phase 1 submission |
 | About 20-minute video (2 introduction, 7 documentation, 6 implementation, 5 Docker Desktop) | Not recorded |
 | Public video link | Does not exist yet |
+
+## Review build (25 December 2026)
+
+Branch `feature/review-build` adds staff account management, patient statuses, the Doctor's Order sheet, the day
+schedule, professional synthetic identifiers and a loader for a full synthetic unit. It runs as a separate stack
+on port 3100 and is **waiting for the owner's review: do not merge or release it**. Features, evidence, limitations
+and launch commands are in [REVIEW_BUILD.md](REVIEW_BUILD.md).
