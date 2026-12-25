@@ -82,7 +82,7 @@ function PatientPrescriptions({ api, staff, patient }: PatientViewProps) {
     <TaskStatus task={task} />
     <section className={panel} aria-labelledby="prescription-history">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="prescription-history" className="text-lg font-semibold">Prescription versions</h2>
+        <h2 id="prescription-history" className="text-2xl font-semibold leading-none tracking-tight">Prescription versions</h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={task.busy} onClick={() => void task.run(load)}>Reload</Button>
           {canPrescribe && <Button disabled={task.busy} onClick={() => setForm({ prescriptionId: null, settings: null })}>
@@ -109,7 +109,7 @@ function PatientPrescriptions({ api, staff, patient }: PatientViewProps) {
     {selected && (
       <section className={`${panel} grid gap-4`} aria-labelledby="prescription-detail">
         <div>
-          <h2 id="prescription-detail" className="text-lg font-semibold">
+          <h2 id="prescription-detail" className="text-2xl font-semibold leading-none tracking-tight">
             Version {selected.versionNumber}: {prescriptionStatusLabels[selected.status]}
           </h2>
           {selected.issuedAt && <p className="text-sm text-muted-foreground">
@@ -154,7 +154,7 @@ function PatientPrescriptions({ api, staff, patient }: PatientViewProps) {
           await load();
           setSelectedId(draft.versionId);
         })}>
-        <h2 className="text-lg font-semibold">
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">
           {form.prescriptionId ? "Draft a new version" : "Draft a new prescription"}
         </h2>
         <p className="text-sm text-muted-foreground">

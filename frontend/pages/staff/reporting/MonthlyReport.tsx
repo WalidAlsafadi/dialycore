@@ -61,7 +61,7 @@ function SourceBlock({ title, note, source, labels, chartTitle, charted, fixed }
   });
   return (
     <section className={`${panel} grid gap-3`} aria-label={title}>
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-2xl font-semibold leading-none tracking-tight">{title}</h2>
       <p className="text-sm text-muted-foreground">
         Source status: {source.status}{source.zone ? ` · time zone ${source.zone}` : ""}. {note}
       </p>
@@ -93,7 +93,7 @@ function ReportDocument({ report, printing }: { report: MonthlyReportData; print
         labels={treatmentLabels} chartTitle="Started treatments by current state"
         charted={[["inProgress", "In progress"], ["completed", "Completed"], ["terminatedEarly", "Early termination"]]} />
       <section className={`${panel} grid gap-3`} aria-label="Unavailable measures">
-        <h2 className="text-lg font-semibold">Unavailable measures</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Unavailable measures</h2>
         <Table caption="Unavailable measures" columns={metricColumns}
           rows={Object.entries(report.unavailableMetrics).map(([key, metric]) => row(unavailableLabels[key] ?? key, metric))} />
       </section>

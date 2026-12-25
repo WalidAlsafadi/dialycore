@@ -18,7 +18,10 @@ export type StaffSectionProps = {
 /** Props for a view bound to one patient. */
 export type PatientViewProps = StaffSectionProps & { patient: Patient; key?: string };
 
-export const panel = "rounded-xl border border-primary/10 bg-card p-4 sm:p-6 text-card-foreground shadow-lg";
+export const panel = "rounded-xl border border-primary/10 bg-card p-4 sm:p-6 text-card-foreground shadow-lg hover:shadow-xl transition-all duration-200 hover:border-primary/20";
+
+/** Which laboratory records a patient-file tab shows; null shows all of them. */
+export const LabView = createContext<"investigations" | "cultures" | null>(null);
 
 /** True inside a patient file, where the patient is already on screen. */
 export const PatientFile = createContext(false);

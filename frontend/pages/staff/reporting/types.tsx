@@ -63,11 +63,11 @@ export function Table({ caption, columns, rows }: { caption: string; columns: Co
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr>{columns.map(({ label }) => <th key={label} scope="col" className="border-b p-2 font-semibold">{label}</th>)}</tr>
+          <tr className="border-b">{columns.map(({ label }) => <th key={label} scope="col" className="h-10 sm:h-12 px-2 sm:px-4 text-left align-middle font-medium text-muted-foreground text-xs sm:text-sm">{label}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => <tr key={index} className="align-top">
-            {columns.map(({ label, render }) => <td key={label} className="border-b p-2">{render(row)}</td>)}
+          {rows.map((row, index) => <tr key={index} className="border-b transition-colors hover:bg-muted/50">
+            {columns.map(({ label, render }) => <td key={label} className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{render(row)}</td>)}
           </tr>)}
         </tbody>
       </table>

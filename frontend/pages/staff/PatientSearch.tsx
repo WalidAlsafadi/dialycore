@@ -10,7 +10,7 @@ export function PatientSearch({ api, disabled, onOpen }: {
 
   return (
     <section className={panel} aria-labelledby="staff-patients">
-      <h2 id="staff-patients" className="text-lg font-semibold">Choose a patient</h2>
+      <h2 id="staff-patients" className="text-2xl font-semibold leading-none tracking-tight">Choose a patient</h2>
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
         setPatients(await api.request<Patient[]>(`/patients?search=${encodeURIComponent(value(data, "search"))}`));
       })}>

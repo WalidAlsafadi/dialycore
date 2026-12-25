@@ -61,6 +61,14 @@
     font-size: 8.5pt;
   }
 
+  .report-document th,
+  .report-document td {
+    height: auto;
+    padding: 1.5mm 2mm;
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: inherit;
+  }
+
   .report-document thead {
     display: table-header-group;
   }

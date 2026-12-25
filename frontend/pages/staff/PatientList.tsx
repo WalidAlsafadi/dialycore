@@ -59,7 +59,7 @@ export function PatientList({ api, staff, onOpen, onCreated }: Pick<StaffSection
         <TaskStatus task={task} />
         <TaskStatus task={opening} />
         <Card>
-          <CardContent className="p-0 sm:p-0">
+          <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>

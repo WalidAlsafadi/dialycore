@@ -92,17 +92,17 @@ function Records({ title, columns, rows, idKey, details, api, patientId }: {
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{title}</caption>
         <thead>
-          <tr>{columns.map(({ label }) => <th key={label} scope="col" className="border-b p-2 font-semibold">{label}</th>)}</tr>
+          <tr className="border-b">{columns.map(({ label }) => <th key={label} scope="col" className="h-10 sm:h-12 px-2 sm:px-4 text-left align-middle font-medium text-muted-foreground text-xs sm:text-sm">{label}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => {
             const id = idKey ? String(row[idKey] ?? "") : "";
             return <Fragment key={id || index}>
-              <tr className="align-top">
-                {columns.map(({ label, render }) => <td key={label} className="border-b p-2">{render(row)}</td>)}
+              <tr className="border-b transition-colors hover:bg-muted/50">
+                {columns.map(({ label, render }) => <td key={label} className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{render(row)}</td>)}
               </tr>
               {api && details && id && <tr className="no-print">
-                <td colSpan={columns.length} className="border-b p-2">
+                <td colSpan={columns.length} className="p-2 sm:p-4 align-middle text-xs sm:text-sm">
                   <div className="flex flex-wrap items-start gap-3">
                     {details.map(({ kind, label }) => <HistoryDetail key={kind} api={api} patientId={patientId}
                       kind={kind} parent={id} label={label} />)}
@@ -123,7 +123,7 @@ function SectionBlock({ title, note, section, offset, children }: {
 }) {
   return (
     <section className={`${panel} grid gap-3`} aria-label={title}>
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-2xl font-semibold leading-none tracking-tight">{title}</h2>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <StatusNote status={section.status} />
       {section.status === "AVAILABLE" && <>
@@ -174,7 +174,7 @@ function ReportDocument({ report, patient, api }: { report: PatientReportData; p
             api={api} patientId={report.patientId} />}
         </SectionBlock>)}
       <section className={`${panel} grid gap-2`} aria-label="Not implemented">
-        <h2 className="text-lg font-semibold">Not provided by this report</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Not provided by this report</h2>
         <ul className="list-inside list-disc text-sm">
           {notImplemented.map(([key, title]) => <li key={key}>
             {title}: {section(key).status === "NOT_IMPLEMENTED" ? "not implemented" : "unavailable"}

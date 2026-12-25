@@ -84,7 +84,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
   return <>
     <TaskStatus task={task} />
     <section className={panel} aria-labelledby="recurring-heading">
-      <h2 id="recurring-heading" className="text-lg font-semibold">Recurring schedule</h2>
+      <h2 id="recurring-heading" className="text-2xl font-semibold leading-none tracking-tight">Recurring schedule</h2>
       {versions?.length === 0 && <p role="status" className="mt-2 text-sm">No recurring schedule is recorded.</p>}
       {!!versions?.length && <ul className="mt-2 divide-y">
         {versions.map((version) => <li key={version.scheduleId}>
@@ -139,7 +139,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
         });
         await refresh();
       })}>
-        <h2 className="text-lg font-semibold">{current ? "Replace the recurring schedule" : "Create recurring schedule"}</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">{current ? "Replace the recurring schedule" : "Create recurring schedule"}</h2>
         {current && <p className="text-sm">
           Version {current.version} stays in history. Scheduled occurrences on or after the new start date are
           rescheduled or cancelled to match; past outcomes are not changed.
@@ -173,7 +173,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
 
     <section className={panel} aria-labelledby="appointments-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="appointments-heading" className="text-lg font-semibold">Appointment history</h2>
+        <h2 id="appointments-heading" className="text-2xl font-semibold leading-none tracking-tight">Appointment history</h2>
         <Button variant="outline" disabled={task.busy} onClick={() => void task.run(refresh)}>Reload</Button>
       </div>
       <p className="text-sm text-muted-foreground">Attendance is separate from treatment completion.</p>
@@ -196,7 +196,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
 
     {selected && (
       <section key={selected.occurrenceId} className={`${panel} grid gap-3`} aria-labelledby="appointment-detail">
-        <h2 id="appointment-detail" className="text-lg font-semibold">
+        <h2 id="appointment-detail" className="text-2xl font-semibold leading-none tracking-tight">
           {statusLabels[selected.status]}: {describe(selected)}
         </h2>
         {exceptions.map((record) => {
@@ -269,7 +269,7 @@ export function PatientSchedule({ api, staff, patient, rooms }: PatientViewProps
         });
         await loadOccurrences();
       })}>
-        <h2 className="text-lg font-semibold">Book a one-off appointment</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Book a one-off appointment</h2>
         <div className={grid}>
           <RoomSelect id="adhoc-room" rooms={rooms} />
           <Field label="Appointment date" name="appointmentDate" type="date" required />

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { Button } from "../../components/ui/button";
 import { PatientContext } from "./PatientSearch";
-import { SectionHeader, control, Field, formatInstant, optional, value, type PatientViewProps, type StaffSectionProps } from "./shared";
+import { LabView, SectionHeader, control, Field, formatInstant, optional, value, type PatientViewProps, type StaffSectionProps } from "./shared";
 import { instantValue, VersionedRecords, type RecordKind, type Version } from "./VersionedRecords";
 
 type Investigation = {
@@ -228,7 +228,9 @@ export default function LaboratorySection(props: StaffSectionProps) {
 }
 
 function PatientLaboratory(props: PatientViewProps) {
-  const [tab, setTab] = useState<typeof tabs[number][0]>("investigations");
+  const view = useContext(LabView);
+  const shown = tabs.filter(([id]) => !view || (view === "cultures") === (id === "cultures"));
+  const [tab, setTab] = useState<typeof tabs[number][0]>(shown[0][0]);
   const [sessions, setSessions] = useState<{ sessionId: string; startedAt: string | null }[]>([]);
   const { api, staff, patient } = props;
 
@@ -239,10 +241,10 @@ function PatientLaboratory(props: PatientViewProps) {
   }, []);
 
   return <>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Laboratory record types">
-      {tabs.map(([id, label]) => <Button key={id} variant={tab === id ? "default" : "outline"} aria-pressed={tab === id}
+    {shown.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label="Laboratory record types">
+      {shown.map(([id, label]) => <Button key={id} variant={tab === id ? "default" : "outline"} aria-pressed={tab === id}
         onClick={() => setTab(id)}>{label}</Button>)}
-    </div>
+    </div>}
     {tab === "investigations" && <div key="i" className="grid gap-4"><VersionedRecords {...props} kind={investigations} /></div>}
     {tab === "serology" && <div key="s" className="grid gap-4"><VersionedRecords {...props} kind={serologies} /></div>}
     {tab === "cultures" && <div key="c" className="grid gap-4"><VersionedRecords {...props} kind={cultureKind(props, sessions)} /></div>}

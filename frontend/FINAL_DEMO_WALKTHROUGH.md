@@ -81,7 +81,8 @@ React through Spring Cloud Gateway to separate services, each with its own datab
 ### 2. Patient registration and record (3 min)
 
 - **N, Dashboard**, then **Patients:** "Add Patient", go back to the list, search for the number and choose "Details".
-  The patient file has a tab for each workflow; **Clinical** in the top bar is the same record.
+  The patient file has a tab for each workflow; **Clinical**, under **More**, is the same record. Prescriptions, Medications, Laboratory, Audit and Staff are under
+  **More** too (an account with only one of them sees it in the bar).
 - **P, Clinical:** note "Allergy status unknown". Record an allergy and a medical condition.
 - **P, Vascular access** (same screen): register an access (for example "Synthetic fistula", forearm, left) as primary.
 
@@ -118,7 +119,7 @@ delivery "Delivered" (use "Check again"); "Signed and locked by Demo Nurse" with
 
 - **N, Medications:** submit a medication and a variant. **P:** search including inactive entries, activate both,
   create an order, optionally discontinue it (it asks for confirmation).
-- **N, Laboratory, Viral serology:** register and record `UNKNOWN`. **P:** correct it to `NEGATIVE` with a reason.
+- **N, More, Laboratory, Viral serology:** register and record `UNKNOWN`. **P:** correct it to `NEGATIVE` with a reason.
 
 **Expect:** the course in the patient's history; both result versions, "UNKNOWN (not determined)" styled
 differently from NEGATIVE, the first marked as replaced and retained.

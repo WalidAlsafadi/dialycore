@@ -37,7 +37,7 @@ export function MedicationCatalog({ api, staff }: Pick<StaffSectionProps, "api" 
 
   return <>
     <section className={panel} aria-labelledby="catalog-heading">
-      <h2 id="catalog-heading" className="text-lg font-semibold">Medication catalog</h2>
+      <h2 id="catalog-heading" className="text-2xl font-semibold leading-none tracking-tight">Medication catalog</h2>
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, (data) =>
         load(value(data, "search"), data.get("includeInactive") === "on"))}>
         <Field label="Search catalog" name="search" maxLength={160} />
@@ -87,7 +87,7 @@ export function MedicationCatalog({ api, staff }: Pick<StaffSectionProps, "api" 
           await load(created.genericName, true);
         });
       }}>
-        <h2 className="text-lg font-semibold">Submit a medication</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Submit a medication</h2>
         <div className={grid}>
           <Field label="Generic name" name="genericName" maxLength={160} required />
           <Field label="Description" name="description" maxLength={1000} />
@@ -105,7 +105,7 @@ export function MedicationCatalog({ api, staff }: Pick<StaffSectionProps, "api" 
           await load(created.genericName, true);
         });
       }}>
-        <h2 className="text-lg font-semibold">Submit a variant</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Submit a variant</h2>
         <div className={grid}>
           <div className="grid gap-1 text-sm font-medium">
             <label htmlFor="variant-medication">Medication (search the catalog first)</label>

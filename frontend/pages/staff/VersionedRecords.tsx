@@ -69,7 +69,7 @@ export function VersionedRecords<R, V extends Version>({ api, staff, patient, ki
     <TaskStatus task={task} />
     <section className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{kind.title}</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">{kind.title}</h2>
         <Button variant="outline" disabled={task.busy} onClick={() => void task.run(load)}>Reload</Button>
       </div>
       {records?.length === 0 && <p role="status" className="mt-2 text-sm">Nothing is recorded for this patient.</p>}
@@ -100,7 +100,7 @@ export function VersionedRecords<R, V extends Version>({ api, staff, patient, ki
 
     {selected && versions && (
       <section className={`${panel} grid gap-3`}>
-        <h2 className="text-lg font-semibold">Version history: {kind.describe(selected)}</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Version history: {kind.describe(selected)}</h2>
         {versions.length === 0 && <p role="status" className="text-sm">No result has been recorded yet.</p>}
         <ol className="divide-y">
           {versions.map((version) => <li key={version.versionId} className="grid gap-2 py-3 text-sm">

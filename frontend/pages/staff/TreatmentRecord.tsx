@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { StaffApiError } from "../../services/staffApi";
 import type { Prescription } from "./PrescriptionsSection";
 import { AccessSelection } from "./AccessSelection";
@@ -76,7 +77,7 @@ export function TreatmentRecord({ api, staff, patient }: PatientViewProps) {
     <TaskStatus task={task} />
     <section className={panel} aria-labelledby="treatments-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="treatments-heading" className="text-lg font-semibold">Treatment sheets</h2>
+        <h2 id="treatments-heading" className="text-2xl font-semibold leading-none tracking-tight">Treatment sheets</h2>
         {can("treatment.write") && (
           <Button disabled={busy} onClick={() => void run(async () => {
             const created = await api.create<Sheet>("/treatment-sheets", { patientId: patient.patientId });
@@ -87,14 +88,22 @@ export function TreatmentRecord({ api, staff, patient }: PatientViewProps) {
       </div>
       {!can("treatment.read") && <p className="mt-2 text-sm">Your staff role has no access to treatment sheets.</p>}
       {!!sheets.length && (
-        <ul className="mt-3 divide-y">
-          {sheets.map((entry) => <li key={entry.sessionId}>
-            <Button variant="ghost" disabled={busy} onClick={() => void run(() => openSheet(entry.sessionId))}>
-              {entry.startedAt ? new Date(entry.startedAt).toLocaleString() : "Unstarted treatment"}
-              {" · "}{entry.signedAt ? "Signed" : stateLabels[entry.state]}
-            </Button>
-          </li>)}
-        </ul>
+        <Table className="mt-3">
+          <TableHeader>
+            <TableRow><TableHead>Started</TableHead><TableHead>State</TableHead><TableHead className="text-right">Action</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
+            {sheets.map((entry) => <TableRow key={entry.sessionId}>
+              <TableCell>{entry.startedAt ? new Date(entry.startedAt).toLocaleString() : "Unstarted treatment"}</TableCell>
+              <TableCell>{entry.signedAt ? "Signed" : stateLabels[entry.state]}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => openSheet(entry.sessionId))}>
+                  Open
+                </Button>
+              </TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>
       )}
     </section>
     {sheet?.patientId === patient.patientId && <>

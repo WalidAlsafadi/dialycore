@@ -28,7 +28,7 @@ export function Rooms({ api, staff, rooms, reload }: Pick<StaffSectionProps, "ap
   return <>
     <section className={panel} aria-labelledby="rooms-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="rooms-heading" className="text-lg font-semibold">Rooms and machine capacity</h2>
+        <h2 id="rooms-heading" className="text-2xl font-semibold leading-none tracking-tight">Rooms and machine capacity</h2>
         <Button variant="outline" disabled={task.busy} onClick={() => void task.run(reload)}>Reload rooms</Button>
       </div>
       <TaskStatus task={task} />
@@ -71,7 +71,7 @@ export function Rooms({ api, staff, rooms, reload }: Pick<StaffSectionProps, "ap
           await reload();
         });
       }}>
-        <h2 className="text-lg font-semibold">Add room</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Add room</h2>
         <div className={grid}>
           <Field label="Room name" name="roomName" maxLength={120} required />
           <Field label="Machine capacity" name="machineCapacity" type="number" min={1} required />
@@ -87,7 +87,7 @@ export function Rooms({ api, staff, rooms, reload }: Pick<StaffSectionProps, "ap
         });
         await showOverrides(roomId, date);
       })}>
-        <h2 className="text-lg font-semibold">Change capacity for one date and period</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">Change capacity for one date and period</h2>
         <div className={grid}>
           <RoomSelect id="override-room" rooms={rooms} />
           <Field label="Effective date" name="effectiveDate" type="date" required />

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader } from "../../components/ui/card";
+import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import ClinicalSection from "./clinical/ClinicalSection";
 import { statusLabels, type PatientStatus } from "./clinical/Lifecycle";
@@ -9,10 +9,15 @@ import LaboratorySection from "./LaboratorySection";
 import MedicationsSection from "./MedicationsSection";
 import PrescriptionsSection from "./PrescriptionsSection";
 import SchedulingSection from "./SchedulingSection";
-import { age, PatientFile, type Patient, type StaffSectionProps } from "./shared";
+import { age, LabView, PatientFile, type Patient, type StaffSectionProps } from "./shared";
+import { SchedulePills } from "./SchedulePills";
 import { TreatmentRecord } from "./TreatmentRecord";
 
 const ReportingSection = lazy(() => import("./reporting/ReportingSection"));
+const Investigations = (props: StaffSectionProps) =>
+  <LabView.Provider value="investigations"><LaboratorySection {...props} /></LabView.Provider>;
+const Cultures = (props: StaffSectionProps) =>
+  <LabView.Provider value="cultures"><LaboratorySection {...props} /></LabView.Provider>;
 const DialysisRecord = (props: StaffSectionProps) => <TreatmentRecord {...props} patient={props.patient!} />;
 const genders: Record<string, string> = { FEMALE: "Female", MALE: "Male", OTHER: "Other", UNKNOWN: "Unknown" };
 
@@ -24,8 +29,9 @@ const tabs: FileTab[] = [
   { id: "record", label: "Dialysis Record", permissions: ["treatment.read", "treatment.write"],
     component: DialysisRecord },
   { id: "drugs", label: "Drugs", permissions: ["orders.read"], component: MedicationsSection },
-  { id: "labs", label: "Lab & Cultures",
-    permissions: ["laboratory.read", "laboratory.serology.read", "laboratory.culture.read"], component: LaboratorySection },
+  { id: "labs", label: "Lab Investigations",
+    permissions: ["laboratory.read", "laboratory.serology.read"], component: Investigations },
+  { id: "cultures", label: "Cultures", permissions: ["laboratory.culture.read"], component: Cultures },
   { id: "clinical", label: "Clinical Record",
     permissions: ["patient.lifecycle.read", "patient.clinical.read", "treatment.access.read"], component: ClinicalSection },
   { id: "schedule", label: "Schedule", permissions: ["scheduling.read"], component: SchedulingSection },
@@ -50,35 +56,33 @@ export function PatientDetails({ added, onBack, ...props }: StaffSectionProps & 
   }, [active]);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <Card className="no-print">
-        <CardHeader className="pb-3 sm:pb-6">
-          <div className="flex items-start gap-3 sm:gap-4">
-            <Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to patients">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">
-                  {patient.firstName} {patient.middleName} {patient.lastName}
-                </h1>
-                {patient.bloodGroup && <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-white">
-                  {patient.bloodGroup}</span>}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground">
-                <span>File <strong className="text-foreground">{patient.hospitalPatientNumber}</strong></span>
-                {patient.governmentId && <span>ID <strong className="text-foreground">{patient.governmentId}</strong></span>}
-                <span>DOB <strong className="text-foreground">{patient.dateOfBirth}</strong> ({age(patient.dateOfBirth)}y)</span>
-                {patient.gender && <span>Gender <strong className="text-foreground">{genders[patient.gender]}</strong></span>}
-                {status && <span className={`font-semibold ${status === "ACTIVE" ? "text-green-700" : "text-amber-700"}`}>
-                  {statusLabels[status as PatientStatus] ?? status}</span>}
-              </div>
-              {added && <p role="status" className="mt-2 text-sm font-medium text-green-700">Patient registered.</p>}
-            </div>
+    <div className="space-y-6">
+      <div className="no-print bg-card border rounded-lg p-4 sm:p-5 shadow-sm flex items-start gap-3">
+        <Button variant="outline" size="icon" className="mt-0.5 flex-shrink-0" onClick={onBack}
+          aria-label="Back to patients">
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight flex flex-wrap items-center gap-2">
+            {patient.firstName} {patient.middleName} {patient.lastName}
+            {patient.bloodGroup && <Badge variant={patient.bloodGroup.includes("+") ? "default" : "destructive"}
+              className="text-xs font-semibold">{patient.bloodGroup}</Badge>}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm text-muted-foreground">
+            <span>File <span className="font-semibold text-foreground">{patient.hospitalPatientNumber}</span></span>
+            {patient.governmentId && <span>ID <span className="font-semibold text-foreground">{patient.governmentId}</span></span>}
+            <span>DOB <span className="font-semibold text-foreground">{patient.dateOfBirth}</span>{" "}
+              <span className="text-xs">({age(patient.dateOfBirth)}y)</span></span>
+            {patient.gender && <span>Gender <span className="font-semibold text-foreground">{genders[patient.gender]}</span></span>}
+            {status && <span className={`text-xs font-medium ${status === "ACTIVE" ? "text-green-700"
+              : status === "DECEASED" ? "text-gray-500" : "text-yellow-700"}`}>
+              &#9679; {statusLabels[status as PatientStatus] ?? status}</span>}
           </div>
-        </CardHeader>
-        {!available.length && <CardContent>Your staff role has no record tabs for this patient.</CardContent>}
-      </Card>
+          <SchedulePills {...props} />
+          {added && <p role="status" className="mt-2 text-sm font-medium text-green-700">Patient registered.</p>}
+          {!available.length && <p className="mt-2 text-sm">Your staff role has no record tabs for this patient.</p>}
+        </div>
+      </div>
 
       <PatientFile.Provider value={true}>
         <Tabs value={active} onValueChange={setActive}>

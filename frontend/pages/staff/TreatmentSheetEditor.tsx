@@ -75,7 +75,7 @@ export function TreatmentSheetEditor({ sheet, issued, busy, canEdit, canSign, on
     ? ["IN_PROGRESS", "COMPLETED", "TERMINATED_EARLY"] : [sheet.state];
   return (
     <section className={panel} aria-labelledby="staff-treatment-sheet">
-      <h2 id="staff-treatment-sheet" className="text-lg font-semibold">Treatment sheet</h2>
+      <h2 id="staff-treatment-sheet" className="text-2xl font-semibold leading-none tracking-tight">Treatment sheet</h2>
       {sheet.signedAt && <p role="status" className="mt-2 text-sm">Signed and locked by {sheet.signerName} on {new Date(sheet.signedAt).toLocaleString()}.</p>}
       {sheet.prescriptionSnapshot && (
         <div className="mt-3 grid gap-2 rounded-lg border p-3">

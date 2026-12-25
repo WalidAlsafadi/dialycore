@@ -25,7 +25,7 @@ export function Card({ title, note, children }: { title: string; note?: ReactNod
   return (
     <section className={`${panel} grid gap-3`} aria-label={title}>
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-2xl font-semibold leading-none tracking-tight">{title}</h2>
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
       </div>
       {children}

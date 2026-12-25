@@ -43,15 +43,15 @@ export default function AuditSection({ api, staff }: StaffSectionProps) {
       {events?.length === 0 && <p role="status" className="text-sm">No events match.</p>}
       {!!events?.length && <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead><tr>{["When", "Action", "Source", "Staff", "Patient", "Outcome"].map((name) =>
-            <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
-          <tbody>{events.map((entry) => <tr key={entry.eventId} className="border-t">
-            <td className="p-2">{formatInstant(entry.occurredAt)}</td>
-            <td className="p-2">{entry.action}</td>
-            <td className="p-2">{entry.sourceService}</td>
-            <td className="p-2">{entry.actorName ?? staffName(staff, entry.actorUserId)}</td>
-            <td className="p-2">{entry.patientId?.slice(0, 8) ?? "\u2014"}</td>
-            <td className="p-2">{entry.outcome}</td>
+          <thead><tr className="border-b">{["When", "Action", "Source", "Staff", "Patient", "Outcome"].map((name) =>
+            <th key={name} scope="col" className="h-10 sm:h-12 px-2 sm:px-4 text-left align-middle font-medium text-muted-foreground text-xs sm:text-sm">{name}</th>)}</tr></thead>
+          <tbody>{events.map((entry) => <tr key={entry.eventId} className="border-b transition-colors hover:bg-muted/50">
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{formatInstant(entry.occurredAt)}</td>
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{entry.action}</td>
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{entry.sourceService}</td>
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{entry.actorName ?? staffName(staff, entry.actorUserId)}</td>
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{entry.patientId?.slice(0, 8) ?? "\u2014"}</td>
+            <td className="p-2 sm:p-4 align-middle text-xs sm:text-sm">{entry.outcome}</td>
           </tr>)}</tbody>
         </table>
       </div>}

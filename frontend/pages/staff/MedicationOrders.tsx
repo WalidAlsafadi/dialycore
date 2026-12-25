@@ -52,7 +52,7 @@ export function MedicationOrders({ api, staff, patient }: PatientViewProps) {
     <TaskStatus task={task} />
     <section className={panel} aria-labelledby="medication-orders">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="medication-orders" className="text-lg font-semibold">Medication orders</h2>
+        <h2 id="medication-orders" className="text-2xl font-semibold leading-none tracking-tight">Medication orders</h2>
         <Button variant="outline" disabled={task.busy} onClick={() => void task.run(load)}>Reload</Button>
       </div>
       <p className="text-sm text-muted-foreground">Orders are what was prescribed. Administration is recorded on the treatment sheet.</p>
@@ -69,7 +69,7 @@ export function MedicationOrders({ api, staff, patient }: PatientViewProps) {
 
     {selected && (
       <section key={selected.orderId} className={`${panel} grid gap-3`} aria-labelledby="medication-order-detail">
-        <h2 id="medication-order-detail" className="text-lg font-semibold">
+        <h2 id="medication-order-detail" className="text-2xl font-semibold leading-none tracking-tight">
           {selected.drugNameSnapshot}{selected.brandNameSnapshot ? ` (${selected.brandNameSnapshot})` : ""}
         </h2>
         <dl className={grid}>
@@ -141,7 +141,7 @@ export function MedicationOrders({ api, staff, patient }: PatientViewProps) {
     )}
 
     {canPrescribe && <section className={`${panel} grid gap-3`} aria-labelledby="new-medication-order">
-      <h2 id="new-medication-order" className="text-lg font-semibold">Prescribe a medication</h2>
+      <h2 id="new-medication-order" className="text-2xl font-semibold leading-none tracking-tight">Prescribe a medication</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
         setVariants(await api.request<Variant[]>(`/medications/variants?search=${encodeURIComponent(value(data, "search"))}&limit=100`));
       })}>
