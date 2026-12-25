@@ -18,7 +18,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
       <div className="absolute inset-0" onClick={() => onOpenChange(false)} />
 
       {/* Dialog content — slides up on mobile, centered on desktop */}
-      <div className={cn(
+      <div role="dialog" aria-modal="true" className={cn(
         "z-50 w-full max-w-lg rounded-t-xl sm:rounded-lg border bg-background p-4 sm:p-6 shadow-lg animate-in fade-in-0 slide-in-from-bottom-4 sm:zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto relative",
         className
       )}>
