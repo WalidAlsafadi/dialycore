@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "./clinical/common";
-import { control, Field, formatInstant, TaskStatus, useTask, value, type StaffSectionProps } from "./shared";
+import { PageHeader, control, Field, formatInstant, TaskStatus, useTask, value, type StaffSectionProps } from "./shared";
 
 type Effect = "ALLOW" | "DENY" | "DEFAULT";
 type Member = {
@@ -44,7 +44,7 @@ export default function AdministrationSection({ api, staff }: StaffSectionProps)
   }
 
   return <>
-    <h1 className="text-xl font-semibold">Staff and permissions</h1>
+    <PageHeader title="Staff and permissions" subtitle="Manage staff access and account status." />
     <TaskStatus task={task} />
     <Card title="Staff accounts" note="You cannot change your own account. Accounts are never deleted.">
       <ul className="divide-y">

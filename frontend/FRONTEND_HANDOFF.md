@@ -4,6 +4,8 @@ Scope: React staff mode (`vite --mode staff`, or the production image) through S
 relative `/api` calls. The default mode (`App.tsx`, FastAPI) is unchanged and still needs FastAPI.
 The branch contains the container work (`870a077`) and Reporting (`6982283`).
 For a presentation, see [FINAL_DEMO_WALKTHROUGH.md](FINAL_DEMO_WALKTHROUGH.md).
+The screens follow the original DialyCore design: see [UI_RESTORATION.md](../docs/UI_RESTORATION.md), which
+supersedes the layout descriptions below. APIs and permissions are unchanged.
 
 ## Screen inventory
 

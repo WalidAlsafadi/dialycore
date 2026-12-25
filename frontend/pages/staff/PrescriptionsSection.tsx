@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { PatientContext } from "./PatientSearch";
-import {
+import { SectionHeader,
   ConfirmButton, control, Field, formatInstant, grid, optional, optionalNumber, panel, staffName, TaskStatus, useTask,
   type PatientViewProps, type StaffSectionProps,
 } from "./shared";
@@ -42,6 +42,7 @@ export function PrescriptionSettingsList({ settings }: { settings: PrescriptionS
 
 export default function PrescriptionsSection(props: StaffSectionProps) {
   return <>
+    <SectionHeader title="Prescriptions" subtitle="Doctor's orders and nurse acknowledgment." />
     <PatientContext {...props} />
     {props.patient && <PatientPrescriptions key={props.patient.patientId} {...props} patient={props.patient} />}
   </>;

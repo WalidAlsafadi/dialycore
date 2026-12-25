@@ -2,7 +2,8 @@
 
 An academic demonstration with synthetic data only. It is not a clinical system, and the values below are not
 recommendations. Steps follow the screens as built; the timings are estimates for a presenter, not measured. An automated browser run
-of parts 2 to 8 passed on 2026-12-24 on an isolated stack; medication discontinuation was not included.
+of parts 2 to 8 passed on 2026-12-24 on an isolated stack, before the [original design was restored](../docs/UI_RESTORATION.md);
+medication discontinuation was not included. The restored screens passed the shorter `staff-browser-check.mjs`.
 
 ## Preparation (do this well before the audience arrives)
 
@@ -44,7 +45,7 @@ Accounts are `demo-nurse`, `demo-physician` and `demo-admin`. Passwords are in t
 - Clinical record, vascular access and event grants: `microservices/scripts/final_demo_rbac.py --apply
   --local-demo`. See [run order](../docs/DEMO_DATA_AND_RBAC.md#run-order).
 - Reporting is **not** granted by default: `final_demo_rbac.py --apply --local-demo --reporting`, or
-  `full_stack.py start --demo-reporting`. Without it, the Reporting menu is absent; skip part 7.
+  `full_stack.py start --demo-reporting`. Without it, the Unit Stats menu is absent; skip part 7.
 - `--reporting` grants **only** Reporting. It does not replace the run without the flag; if the Clinical record
   menu is missing, that run was skipped.
 
@@ -79,15 +80,16 @@ React through Spring Cloud Gateway to separate services, each with its own datab
 
 ### 2. Patient registration and record (3 min)
 
-- **N, Patients:** register, then search for the number and open the patient.
-- **P, Clinical record:** note "Allergy status unknown". Record an allergy and a medical condition.
-- **P, Vascular access:** register an access (for example "Synthetic fistula", forearm, left) as primary.
+- **N, Dashboard**, then **Patients:** "Add Patient", go back to the list, search for the number and choose "Details".
+  The patient file has a tab for each workflow; **Clinical** in the top bar is the same record.
+- **P, Clinical:** note "Allergy status unknown". Record an allergy and a medical condition.
+- **P, Vascular access** (same screen): register an access (for example "Synthetic fistula", forearm, left) as primary.
 
-**Expect:** the form clears after registration; the allergy state changes to known allergies; the access is listed.
+**Expect:** "Patient registered" on the new file; the allergy state changes to known allergies; the access is listed.
 
 ### 3. Scheduling (3 min)
 
-- **N, Scheduling:** create a recurring schedule (today as start, period code `PROF-AM`, a weekday, a room).
+- **N, Schedule:** create a recurring schedule (today as start, period code `PROF-AM`, a weekday, a room).
 - Book a one-off appointment for today with the same code.
 - Book a second one next week, open it and reschedule it.
 
@@ -103,7 +105,7 @@ replacement. "Room capacity is exhausted" means that date and period are full: u
 
 ### 5. Treatment session (5 min)
 
-- **N, Patients:** "New treatment sheet". Select the vascular access, then link today's appointment and confirm; the link is permanent.
+- **N, Patients:** open the patient, "Dialysis Record", "New treatment sheet". Select the vascular access, then link today's appointment and confirm; the link is permanent.
 - First save with status In progress **without** choosing a prescription version, to show the refusal.
 - Choose the version, enter start time, pre-treatment weight and blood pressure, leave target weight empty, save.
 - Record a complication and an intervention for it.
@@ -123,15 +125,15 @@ differently from NEGATIVE, the first marked as replaced and retained.
 
 ### 7. Reporting, if granted (2 min)
 
-- **N, Reporting:** show the patient report and open the complications history.
-- "Prepare print", then "Print / Save as PDF". Then monthly unit statistics for the current month.
+- **N, Unit Stats:** this month's statistics open first. Choose "Patient report", then show the report and open the complications history.
+- "Prepare print", then "Print / Save as PDF". 
 
 **Expect:** unavailable or forbidden sections say so and are never shown as zero; histories are on screen only, not
 in the PDF; monthly figures are counts.
 
 ### 8. Security (1 min)
 
-- **N:** click the staff name. Sign in as the nurse in a third window, revoke that session from the first, then
+- **N:** open the avatar menu, "Account security". Sign in as the nurse in a third window, revoke that session from the first, then
   open a different menu in the third window (the menu already open does not reload).
 - Continue with part 9.
 

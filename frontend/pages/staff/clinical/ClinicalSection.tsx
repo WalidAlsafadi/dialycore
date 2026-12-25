@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PatientContext } from "../PatientSearch";
-import { panel, type PatientViewProps, type StaffSectionProps } from "../shared";
+import { panel, SectionHeader, type PatientViewProps, type StaffSectionProps } from "../shared";
 import { Allergies } from "./Allergies";
 import { EmergencyContact } from "./EmergencyContact";
 import { Conditions, Surgeries } from "./History";
@@ -29,7 +29,7 @@ function PatientRecord(props: PatientViewProps) {
 
 export default function ClinicalSection(props: StaffSectionProps) {
   return <>
-    <h1 className="text-xl font-semibold">Clinical record</h1>
+    <SectionHeader title="Clinical record" subtitle="Status, history, allergies and vascular access." />
     <PatientContext {...props} />
     {props.patient && <PatientRecord key={props.patient.patientId} {...props} patient={props.patient} />}
   </>;

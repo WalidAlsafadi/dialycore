@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "./clinical/common";
-import { Field, formatInstant, staffName, TaskStatus, useTask, value, type StaffSectionProps } from "./shared";
+import { PageHeader, Field, formatInstant, staffName, TaskStatus, useTask, value, type StaffSectionProps } from "./shared";
 
 type Entry = {
   eventId: string; sourceService: string; category: string; action: string; outcome: string;
@@ -27,7 +27,7 @@ export default function AuditSection({ api, staff }: StaffSectionProps) {
   useEffect(() => { void task.run(() => load("")); }, []);
 
   return <>
-    <h1 className="text-xl font-semibold">Audit history</h1>
+    <PageHeader title="Audit history" subtitle="Who did what, and when." />
     <TaskStatus task={task} />
     <Card title="Central audit events"
       note="Covers treatment changes and sensitive treatment reads, reports, and searches of this history. Other services keep their own local records. Each search is itself recorded.">

@@ -327,3 +327,17 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 **Local `dialycore` deployment:** 19 of 19 containers healthy on the pre-cleanup images (same application code). Row counts unchanged apart from migrations `V15` and `V16`. Database dumps are outside the repository in the user profile. The deployment is not marked synthetic. A rebuild failed because Docker Desktop's registry proxy refused connections.
 
 **Next exact action:** Open the pull request to `main`, wait for CI, merge, verify `main`, tag `v1.0.0-academic`.
+
+### 2026-12-25 — original interface restored on the staff application
+
+**Branch:** `feature/restore-original-ui`, from `chore/final-public-release` (PR #7).
+
+**Why:** the owner rejected the replacement staff interface. PR #7 must not be merged without this change.
+
+**Changed:** frontend only. Sign-in, header, dashboard, patient table and patient file follow commit `ccc0761`; see `docs/UI_RESTORATION.md`, including what could not be restored and why. `staff-browser-check.mjs` follows the new labels.
+
+**Verified:** typecheck, both builds, browser check and per-role screenshots against the isolated `dialycore-itest2` stack; dashboard figures matched SQL.
+
+**Local state:** the running `dialycore` frontend is still the old image. `dialycore-itest2` backend and a `dialycore-ui-preview` container (port 3101) were used for testing.
+
+**Next exact action:** wait for CI, merge this branch into the release, then merge to `main`, verify and tag `v1.0.0-academic`.

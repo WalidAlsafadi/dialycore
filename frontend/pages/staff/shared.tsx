@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import type { StaffApi, Staff } from "../../services/staffApi";
 
 export type Patient = {
   patientId: string; firstName: string; lastName: string; hospitalPatientNumber: string; dateOfBirth: string;
+  middleName?: string | null; gender?: string; governmentId?: string; bloodGroup?: string | null;
 };
 
 export type StaffSectionProps = {
@@ -17,7 +18,35 @@ export type StaffSectionProps = {
 /** Props for a view bound to one patient. */
 export type PatientViewProps = StaffSectionProps & { patient: Patient; key?: string };
 
-export const panel = "rounded-xl border bg-card p-5 shadow-sm";
+export const panel = "rounded-xl border border-primary/10 bg-card p-4 sm:p-6 text-card-foreground shadow-lg";
+
+/** True inside a patient file, where the patient is already on screen. */
+export const PatientFile = createContext(false);
+
+export function age(dateOfBirth: string) {
+  const birth = new Date(dateOfBirth);
+  const today = new Date();
+  const months = today.getMonth() - birth.getMonth();
+  return today.getFullYear() - birth.getFullYear() - (months < 0 || (months === 0 && today.getDate() < birth.getDate()) ? 1 : 0);
+}
+
+/** A page heading that is left out inside a patient file, which has its own. */
+export function SectionHeader(props: { title: string; subtitle: string }) {
+  return useContext(PatientFile) ? null : <PageHeader {...props} />;
+}
+
+/** The original page heading: large title, muted subtitle and the page's action. */
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
+  return (
+    <div className="no-print flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground mb-2">{title}</h1>
+        <p className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{subtitle}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 export const grid = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 export const control = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
 

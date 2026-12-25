@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { Button } from "../../../components/ui/button";
 import type { StaffApi, Staff } from "../../../services/staffApi";
@@ -123,6 +123,9 @@ export default function MonthlyReport({ api, staff, onPrepared }: {
     setPrepared(print);
     onPrepared(print);
   }
+
+  // Like the original statistics page, this one opens with figures: the current month.
+  useEffect(() => { void task.run(() => load(currentMonth(), false)); }, []);
 
   return <>
     <div className={`${panel} no-print flex flex-wrap items-end gap-3`}>

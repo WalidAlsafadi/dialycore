@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Button } from "../../components/ui/button";
-import { Field, panel, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
+import { Field, panel, PatientFile, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
 
 export function PatientSearch({ api, disabled, onOpen }: {
   api: StaffSectionProps["api"]; disabled?: boolean; onOpen: (patientId: string) => void;
@@ -10,7 +10,7 @@ export function PatientSearch({ api, disabled, onOpen }: {
 
   return (
     <section className={panel} aria-labelledby="staff-patients">
-      <h1 id="staff-patients" className="text-xl font-semibold">Patients</h1>
+      <h2 id="staff-patients" className="text-lg font-semibold">Choose a patient</h2>
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
         setPatients(await api.request<Patient[]>(`/patients?search=${encodeURIComponent(value(data, "search"))}`));
       })}>
@@ -51,7 +51,9 @@ export function PatientLinks({ staff }: Pick<StaffSectionProps, "staff">) {
 /** Patient context for the sections that read or write one patient's records. */
 export function PatientContext({ api, staff, patient, onPatient }: StaffSectionProps) {
   const task = useTask();
+  const inFile = useContext(PatientFile);
 
+  if (inFile) return null;
   if (!staff.permissions.includes("patient.read")) {
     return <p className={panel}>Choosing a patient requires the patient read permission.</p>;
   }

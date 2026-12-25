@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { PatientContext } from "./PatientSearch";
 import { PatientSchedule } from "./PatientSchedule";
 import { Rooms, type Room } from "./Rooms";
-import { TaskStatus, useTask, type StaffSectionProps } from "./shared";
+import { SectionHeader, TaskStatus, useTask, type StaffSectionProps } from "./shared";
 
 export default function SchedulingSection(props: StaffSectionProps) {
   const [rooms, setRooms] = useState<Room[] | null>(null);
@@ -16,6 +16,7 @@ export default function SchedulingSection(props: StaffSectionProps) {
 
   return <>
     <TaskStatus task={task} />
+    <SectionHeader title="Schedule" subtitle="Patient appointments, recurring schedules and rooms." />
     <PatientContext {...props} />
     {props.patient && <PatientSchedule key={props.patient.patientId} {...props} patient={props.patient} rooms={rooms ?? []} />}
     <Rooms api={props.api} staff={props.staff} rooms={rooms} reload={reload} />

@@ -17,14 +17,14 @@ what can and cannot be shown.
 | Start the application | `full_stack.py start`, then `docker ps` |
 | Administrator sign-in | Only the **Staff** menu appears: no clinical workspace |
 | Manage staff and permissions | Staff screen: choose Demo Physician, allow `audit.read` with a reason |
-| Physician sign-in, find a patient | Patients screen, search `DEMO-HOSP-942100` |
-| Clinical records | Clinical record tab |
-| Vascular access | Vascular access tab |
+| Physician sign-in, find a patient | Patients page, search `DEMO-HOSP-942100` |
+| Clinical records | Patient file, Clinical Record tab |
+| Vascular access | Vascular access, on the clinical record |
 | Treatment records | New treatment sheet as nurse, sign and lock |
-| Appointments and schedules | Scheduling screen |
+| Appointments and schedules | Schedule |
 | Medications and prescriptions | Prescriptions and Medications screens |
 | Laboratory records | Laboratory screens, including a correction |
-| Reports | Reporting, after the opt-in Reporting grants |
+| Reports | Unit Stats, after the opt-in Reporting grants |
 | Audit history | Physician signs in again; **Audit** screen, search `SHEET_SIGNED`; the search itself appears |
 
 The Audit screen covers treatment changes and sensitive reads, reports and audit searches. Other services keep

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, Confirmation } from "./clinical/common";
-import { formatInstant, TaskStatus, useTask, type StaffSectionProps } from "./shared";
+import { PageHeader, formatInstant, TaskStatus, useTask, type StaffSectionProps } from "./shared";
 
 type Device = {
   sessionId: string; deviceLabel: string; createdAt: string; expiresAt: string; revokedAt: string | null;
@@ -35,7 +35,7 @@ export default function AccountSection({ api, staff }: StaffSectionProps) {
   }
 
   return <>
-    <h1 className="text-xl font-semibold">Account security</h1>
+    <PageHeader title="Account security" subtitle="Your active sign-in sessions." />
     <Card title="Active sign-in sessions"
       note="A revoked session is refused and has to sign in again.">
       <TaskStatus task={task} />

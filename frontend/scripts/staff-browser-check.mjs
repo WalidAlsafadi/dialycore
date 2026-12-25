@@ -59,8 +59,10 @@ try {
   const page = await browser.newPage();
   await page.goto(address);
   await page.getByLabel("Username").fill("demo-nurse");
-  await page.getByLabel("Password").fill(process.env.DEMO_NURSE_PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Password", { exact: true }).fill(process.env.DEMO_NURSE_PASSWORD);
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("button", { name: "Add Patient" }).click();
 
   const hospital = `DEMO-HOSP-${String(randomInt(1_000_000)).padStart(6, "0")}`;
   const government = `DEMO-GOV-${String(randomInt(100_000_000)).padStart(8, "0")}`;
@@ -69,11 +71,13 @@ try {
   await page.getByLabel("Date of birth").fill("1980-04-07");
   await page.getByLabel("Hospital patient number", { exact: true }).fill(hospital);
   await page.getByLabel("Government ID", { exact: true }).fill(government);
-  await page.getByRole("button", { name: "Register patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save Patient", exact: true }).click();
+  await page.getByText("Patient registered.").waitFor();
+  await page.getByRole("button", { name: "Back to patients" }).click();
   await page.getByLabel("Search by name or patient number").fill(hospital);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(hospital) }).click();
+  await page.getByRole("button", { name: `Details of ${hospital}` }).click();
   const prescribed = await prescribe(hospital);
+  await page.getByRole("button", { name: "Dialysis Record", exact: true }).click();
   await page.getByRole("button", { name: "New treatment sheet" }).click();
 
   const heading = page.getByRole("heading", { name: "Treatment sheet", exact: true });
@@ -98,8 +102,9 @@ try {
   await page.getByText(/Signed and locked by Demo Nurse/).waitFor();
   assert.equal(await page.getByLabel("Notes", { exact: true }).inputValue(), "Synthetic browser observation");
   assert.ok(await page.getByLabel("Notes", { exact: true }).isDisabled());
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.getByRole("heading", { name: "Staff sign-in" }).waitFor();
+  await page.getByRole("heading", { name: "Welcome back" }).waitFor();
   console.log(`Chrome staff workflow passed through Gateway (${prescribed ? "with" : "without"} a prescription).`);
 } finally {
   try {

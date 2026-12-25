@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { PatientContext } from "./PatientSearch";
-import { control, Field, formatInstant, optional, value, type PatientViewProps, type StaffSectionProps } from "./shared";
+import { SectionHeader, control, Field, formatInstant, optional, value, type PatientViewProps, type StaffSectionProps } from "./shared";
 import { instantValue, VersionedRecords, type RecordKind, type Version } from "./VersionedRecords";
 
 type Investigation = {
@@ -221,6 +221,7 @@ const tabs = [["investigations", "Investigations"], ["serology", "Viral serology
 
 export default function LaboratorySection(props: StaffSectionProps) {
   return <>
+    <SectionHeader title="Laboratory" subtitle="Investigations, serology and cultures." />
     <PatientContext {...props} />
     {props.patient && <PatientLaboratory key={props.patient.patientId} {...props} patient={props.patient} />}
   </>;
