@@ -134,7 +134,9 @@ everyday stack and its databases were not touched.
 | Account flow in Chrome: create, forced change, reset, session cut-off, deactivate | 7 of 7 passed |
 | Screens for nurse, physician, administrator and phone width | no console errors, failed requests, alerts or overflow |
 | `scripts/public_release_check.py`, and a search of the branch history for the review passwords | nothing found |
-| Linux CI and the repository's staff browser check | **run on the draft pull request; see its checks** |
+| The repository's staff browser check, on an older test stack upgraded to these images | passed |
+| Upgrade of that stack with existing `DEMO-` records, then verification of its cohort | healthy, passed |
+| Linux CI | **not run yet**: it starts when a pull request is opened for this branch |
 
 ## Limitations
 
