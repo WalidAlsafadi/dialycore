@@ -73,10 +73,46 @@ export function formatInstant(iso: string | null) {
   return iso ? new Date(iso).toLocaleString() : "Not recorded";
 }
 
-/** The services return staff UUIDs only; there is no staff directory to resolve other names. */
-export function staffName(staff: Staff, staffId: string | null) {
-  if (!staffId) return "an unrecorded staff member";
-  return staffId === staff.staffId ? "you" : `staff ${staffId.slice(0, 8)}`;
+/** Lets records show who wrote them. The services store staff UUIDs; Identity resolves their names. */
+export const NameDirectory = createContext<StaffApi | null>(null);
+
+const names = new Map<string, string>();
+const wanted = new Set<string>();
+const listeners = new Set<() => void>();
+let scheduled = false;
+
+// One request for all the names a screen asks for in the same turn.
+function requestName(api: StaffApi, staffId: string) {
+  wanted.add(staffId);
+  if (scheduled) return;
+  scheduled = true;
+  setTimeout(() => {
+    scheduled = false;
+    const ids = [...wanted].slice(0, 100);
+    ids.forEach((id) => wanted.delete(id));
+    api.request<{ staffId: string; displayName: string }[]>(`/identity/staff-names?${ids.map((id) => `id=${id}`).join("&")}`)
+      .then((found) => {
+        found.forEach((entry) => names.set(entry.staffId, entry.displayName));
+        listeners.forEach((notify) => notify());
+      }, () => {});
+  });
+}
+
+function StaffName({ staff, staffId }: { staff: Staff; staffId: string }) {
+  const api = useContext(NameDirectory);
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    if (staffId === staff.staffId || names.has(staffId) || !api) return;
+    const notify = () => setVersion((version) => version + 1);
+    listeners.add(notify);
+    requestName(api, staffId);
+    return () => { listeners.delete(notify); };
+  }, [staffId]);
+  return <>{staffId === staff.staffId ? "you" : names.get(staffId) ?? `staff ${staffId.slice(0, 8)}`}</>;
+}
+
+export function staffName(staff: Staff, staffId: string | null): ReactNode {
+  return staffId ? <StaffName staff={staff} staffId={staffId} /> : "an unrecorded staff member";
 }
 
 export function useTask() {

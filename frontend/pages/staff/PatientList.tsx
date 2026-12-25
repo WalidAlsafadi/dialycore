@@ -7,6 +7,8 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { Spinner } from "../../components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { StatusPill } from "./StatusPill";
+import type { PatientStatus } from "./clinical/Lifecycle";
 import { age, Field, PageHeader, TaskStatus, useTask, value, type Patient, type StaffSectionProps } from "./shared";
 
 const PAGE = 25;
@@ -16,6 +18,7 @@ export function PatientList({ api, staff, onOpen, onCreated }: Pick<StaffSection
   onOpen: (patientId: string) => Promise<void>; onCreated: (patient: Patient) => void;
 }) {
   const [patients, setPatients] = useState<Patient[] | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, PatientStatus>>({});
   const [more, setMore] = useState(false);
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
@@ -32,6 +35,11 @@ export function PatientList({ api, staff, onOpen, onCreated }: Pick<StaffSection
     if (request !== latest.current) return;
     setPatients((loaded) => offset ? [...loaded ?? [], ...found] : found);
     setMore(found.length === PAGE);
+    if (!can("patient.lifecycle.read") || !found.length) return;
+    // One authorized request for the whole page of statuses.
+    const page = await api.request<{ patientId: string; status: PatientStatus }[]>(
+      `/patients/statuses?${found.map((entry) => `id=${entry.patientId}`).join("&")}`);
+    setStatuses((known) => ({ ...known, ...Object.fromEntries(page.map((entry) => [entry.patientId, entry.status])) }));
   }
 
   useEffect(() => {
@@ -70,18 +78,19 @@ export function PatientList({ api, staff, onOpen, onCreated }: Pick<StaffSection
                   <TableHead className="hidden lg:table-cell">Gender</TableHead>
                   <TableHead className="hidden lg:table-cell">DOB</TableHead>
                   <TableHead className="hidden md:table-cell">Blood Group</TableHead>
+                  {can("patient.lifecycle.read") && <TableHead className="hidden sm:table-cell">Status</TableHead>}
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {patients === null ? (
-                  <TableRow><TableCell colSpan={8} className="h-24">
+                  <TableRow><TableCell colSpan={9} className="h-24">
                     <div className="flex justify-center" role="status">
                       <Spinner className="text-primary" /><span className="sr-only">Loading patients</span>
                     </div>
                   </TableCell></TableRow>
                 ) : !patients.length ? (
-                  <TableRow><TableCell colSpan={8} className="text-center h-24">No patients found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={9} className="text-center h-24">No patients found.</TableCell></TableRow>
                 ) : patients.map((entry) => (
                   <TableRow key={entry.patientId}>
                     <TableCell className="font-mono">{entry.hospitalPatientNumber}</TableCell>
@@ -96,6 +105,9 @@ export function PatientList({ api, staff, onOpen, onCreated }: Pick<StaffSection
                           ? "bg-blue-100 text-blue-800" : "bg-red-100 text-red-800"}`}>{entry.bloodGroup}</span>
                         : <span className="text-muted-foreground">-</span>}
                     </TableCell>
+                    {can("patient.lifecycle.read") && <TableCell className="hidden sm:table-cell">
+                      <StatusPill status={statuses[entry.patientId]} />
+                    </TableCell>}
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm" disabled={opening.busy}
                         aria-label={`Details of ${entry.hospitalPatientNumber}`}

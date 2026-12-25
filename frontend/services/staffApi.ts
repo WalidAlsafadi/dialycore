@@ -4,6 +4,8 @@ export type Staff = {
   displayName: string;
   roles: string[];
   permissions: string[];
+  /** A temporary password must be replaced before any permission applies. */
+  passwordChangeRequired?: boolean;
 };
 
 type Tokens = { accessToken: string; refreshToken: string; staff: Staff };
@@ -48,10 +50,20 @@ export class StaffApi {
   /** Called after the user signs this session out from inside a section. */
   onSignedOut: () => void = () => {};
 
+  /** Called when the signed-in profile changes without a new sign-in. */
+  onStaffChanged: (staff: Staff) => void = () => {};
+
   async login(username: string, password: string): Promise<Staff> {
     this.tokens = await this.send<Tokens>("/identity/login", {
       method: "POST", body: JSON.stringify({ username, password, deviceLabel: "DialyCore browser" }),
     });
+    return this.tokens.staff;
+  }
+
+  /** Replaces the password. The service revokes every other session and returns new tokens. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<Staff> {
+    this.tokens = await this.request<Tokens>("/identity/password", "POST",
+      { currentPassword, newPassword, deviceLabel: "DialyCore browser" });
     return this.tokens.staff;
   }
 

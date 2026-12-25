@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { PatientContext } from "../PatientSearch";
-import { panel, SectionHeader, type PatientViewProps, type StaffSectionProps } from "../shared";
+import { panel, PatientFile, SectionHeader, type PatientViewProps, type StaffSectionProps } from "../shared";
 import { Allergies } from "./Allergies";
 import { EmergencyContact } from "./EmergencyContact";
 import { Conditions, Surgeries } from "./History";
@@ -10,6 +10,7 @@ import { VascularAccess } from "./VascularAccess";
 function PatientRecord(props: PatientViewProps) {
   const [status, setStatus] = useState<PatientStatus | null | undefined>(undefined);
   const can = (permission: string) => props.staff.permissions.includes(permission);
+  const inFile = useContext(PatientFile);
 
   return <>
     {can("patient.lifecycle.read")
@@ -21,9 +22,9 @@ function PatientRecord(props: PatientViewProps) {
       <Surgeries {...props} />
       <EmergencyContact {...props} />
     </> : <p className={panel}>Allergies, conditions, surgeries and contact require the clinical record permission.</p>}
-    {can("treatment.access.read")
+    {!inFile && (can("treatment.access.read")
       ? <VascularAccess {...props} status={status} />
-      : <p className={panel}>Vascular access history requires the access read permission.</p>}
+      : <p className={panel}>Vascular access history requires the access read permission.</p>)}
   </>;
 }
 

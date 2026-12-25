@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, Confirmation } from "./clinical/common";
+import PasswordForm from "./PasswordForm";
 import { PageHeader, formatInstant, TaskStatus, useTask, type StaffSectionProps } from "./shared";
 
 type Device = {
@@ -8,6 +9,7 @@ type Device = {
 };
 
 export default function AccountSection({ api, staff }: StaffSectionProps) {
+  const [changed, setChanged] = useState(false);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [pending, setPending] = useState<Device | null>(null);
   const task = useTask();
@@ -35,7 +37,17 @@ export default function AccountSection({ api, staff }: StaffSectionProps) {
   }
 
   return <>
-    <PageHeader title="Account security" subtitle="Your active sign-in sessions." />
+    <PageHeader title="Account security" subtitle="Your password and active sign-in sessions." />
+    <Card title="Password">
+      {changed && <p role="status" className="text-sm font-medium text-green-700">
+        Your password was changed and your other sessions were signed out.
+      </p>}
+      <PasswordForm api={api} onChanged={(next) => {
+        api.onStaffChanged(next);
+        setChanged(true);
+        void task.run(load);
+      }} />
+    </Card>
     <Card title="Active sign-in sessions"
       note="A revoked session is refused and has to sign in again.">
       <TaskStatus task={task} />

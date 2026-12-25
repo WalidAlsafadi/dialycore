@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DayBoard } from "./DayBoard";
 import { PatientContext } from "./PatientSearch";
 import { PatientSchedule } from "./PatientSchedule";
 import { Rooms, type Room } from "./Rooms";
@@ -19,6 +20,7 @@ export default function SchedulingSection(props: StaffSectionProps) {
     <SectionHeader title="Schedule" subtitle="Patient appointments, recurring schedules and rooms." />
     <PatientContext {...props} />
     {props.patient && <PatientSchedule key={props.patient.patientId} {...props} patient={props.patient} rooms={rooms ?? []} />}
+    {!props.patient && <DayBoard api={props.api} staff={props.staff} onPatient={props.onPatient} rooms={rooms ?? []} />}
     <Rooms api={props.api} staff={props.staff} rooms={rooms} reload={reload} />
   </>;
 }

@@ -74,6 +74,13 @@ class PrescriptionController {
         return orders.acknowledge(versionId, actor, correlation(requestId));
     }
 
+    /** Which nurses have acknowledged one version, oldest first. */
+    @GetMapping("/api/prescriptions/{versionId}/acknowledgments")
+    List<Prescription.Acknowledgment> acknowledgments(@PathVariable UUID versionId, JwtAuthenticationToken actor) {
+        read(versionId, actor);
+        return orders.acknowledgments(versionId);
+    }
+
     @GetMapping("/internal/prescriptions/{versionId}")
     Prescription.Reference reference(@PathVariable UUID versionId, JwtAuthenticationToken actor) {
         var version = orders.reference(versionId, OrderWrites.actorId(actor));

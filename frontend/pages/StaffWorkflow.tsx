@@ -12,7 +12,9 @@ import MedicationsSection from "./staff/MedicationsSection";
 import PatientsSection from "./staff/PatientsSection";
 import PrescriptionsSection from "./staff/PrescriptionsSection";
 import SchedulingSection from "./staff/SchedulingSection";
-import { TaskStatus, useTask, type Patient, type StaffSectionProps } from "./staff/shared";
+import { NameDirectory, panel, TaskStatus, useTask, type Patient, type StaffSectionProps } from "./staff/shared";
+import PasswordForm from "./staff/PasswordForm";
+import { Button } from "../components/ui/button";
 import StaffLogin from "./staff/StaffLogin";
 
 // Loaded on first use: the charts are a large part of the bundle.
@@ -65,6 +67,7 @@ export default function StaffWorkflow() {
 
   api.onSessionExpired = () => signedOut("Your session ended. Sign in again to continue.");
   api.onSignedOut = () => signedOut("");
+  api.onStaffChanged = setStaff;
 
   useEffect(() => {
     const follow = () => setRoute(currentHash());
@@ -77,12 +80,29 @@ export default function StaffWorkflow() {
     setStaff(await api.login(username, password));
   }} />;
 
+  if (staff.passwordChangeRequired) return (
+    <main className="min-h-screen bg-background p-4 sm:p-8">
+      <section className={`${panel} mx-auto grid max-w-lg gap-4`} aria-labelledby="new-password">
+        <div>
+          <h1 id="new-password" className="text-2xl font-bold tracking-tight">Choose your password</h1>
+          <p className="text-sm text-muted-foreground">
+            Your administrator gave you a temporary password. Replace it to start working.
+          </p>
+        </div>
+        <PasswordForm api={api} onChanged={setStaff} />
+        <Button variant="outline" className="justify-self-start"
+          onClick={() => void task.run(async () => { await api.logout(); signedOut(""); })}>Sign out</Button>
+      </section>
+    </main>
+  );
+
   const available = sections.filter(({ permissions }) => permissions.some((code) => staff.permissions.includes(code)));
   // Every signed-in account can manage its own sessions, so this is outside the permission-filtered list.
   const onAccount = route === "account";
   const active = onAccount ? undefined : available.find(({ id }) => id === route) ?? available[0];
 
   return (
+    <NameDirectory.Provider value={api}>
     <div className="flex min-h-screen w-full flex-col">
       <AppHeader items={available} activeId={onAccount ? "account" : active?.id ?? ""} name={staff.displayName}
         role={staff.roles.join(", ").toLowerCase().replace(/_/g, " ")} busy={task.busy}
@@ -108,5 +128,6 @@ export default function StaffWorkflow() {
         </div>
       </main>
     </div>
+    </NameDirectory.Provider>
   );
 }

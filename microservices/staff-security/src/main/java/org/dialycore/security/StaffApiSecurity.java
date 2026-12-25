@@ -97,7 +97,8 @@ public class StaffApiSecurity {
                                 "/api/schedule-exceptions").hasAuthority("scheduling.book")
                         .requestMatchers(HttpMethod.PATCH, "/api/schedule-occurrences/*/status")
                         .hasAuthority("scheduling.outcomes")
-                        .requestMatchers(HttpMethod.GET, "/api/prescriptions", "/api/prescriptions/*", "/internal/prescriptions/*")
+                        .requestMatchers(HttpMethod.GET, "/api/prescriptions", "/api/prescriptions/*",
+                                "/api/prescriptions/*/acknowledgments", "/internal/prescriptions/*")
                         .hasAuthority("orders.read")
                         .requestMatchers(HttpMethod.GET, "/api/medications", "/api/medications/variants")
                         .hasAnyAuthority("orders.read", "orders.catalog.submit", "orders.catalog.approve")

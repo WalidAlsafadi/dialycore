@@ -153,6 +153,13 @@ class PrescriptionOrders {
         return acknowledgment;
     }
 
+    List<Prescription.Acknowledgment> acknowledgments(UUID versionId) {
+        return db.sql("""
+                SELECT * FROM prescription_acknowledgment WHERE version_id = :version
+                ORDER BY acknowledged_at, acknowledgment_id
+                """).param("version", versionId).query(ACK).list();
+    }
+
     Prescription.Reference reference(UUID id, UUID staffId) {
         return db.sql("""
                 SELECT v.*, p.patient_id,

@@ -4,6 +4,8 @@ import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import ClinicalSection from "./clinical/ClinicalSection";
+import { VascularAccess as VascularAccessRecord } from "./clinical/VascularAccess";
+import PatientOverview from "./PatientOverview";
 import { statusLabels, type PatientStatus } from "./clinical/Lifecycle";
 import LaboratorySection from "./LaboratorySection";
 import MedicationsSection from "./MedicationsSection";
@@ -23,8 +25,12 @@ const genders: Record<string, string> = { FEMALE: "Female", MALE: "Male", OTHER:
 
 type FileTab = { id: string; label: string; permissions: string[]; component: ComponentType<StaffSectionProps> };
 
-// The original file's five tabs, followed by the workflows added since.
+const VascularAccessTab = (props: StaffSectionProps) =>
+  <VascularAccessRecord {...props} patient={props.patient!} status={undefined} />;
+
+// An overview, the original file's five tabs, then the workflows added since.
 const tabs: FileTab[] = [
+  { id: "overview", label: "Overview", permissions: ["patient.read"], component: PatientOverview },
   { id: "orders", label: "Doctor's Order", permissions: ["orders.read"], component: PrescriptionsSection },
   { id: "record", label: "Dialysis Record", permissions: ["treatment.read", "treatment.write"],
     component: DialysisRecord },
@@ -33,7 +39,8 @@ const tabs: FileTab[] = [
     permissions: ["laboratory.read", "laboratory.serology.read"], component: Investigations },
   { id: "cultures", label: "Cultures", permissions: ["laboratory.culture.read"], component: Cultures },
   { id: "clinical", label: "Clinical Record",
-    permissions: ["patient.lifecycle.read", "patient.clinical.read", "treatment.access.read"], component: ClinicalSection },
+    permissions: ["patient.lifecycle.read", "patient.clinical.read"], component: ClinicalSection },
+  { id: "access", label: "Vascular Access", permissions: ["treatment.access.read"], component: VascularAccessTab },
   { id: "schedule", label: "Schedule", permissions: ["scheduling.read"], component: SchedulingSection },
   { id: "report", label: "Report", permissions: ["reporting.patient.read"], component: ReportingSection },
 ];
@@ -86,7 +93,7 @@ export function PatientDetails({ added, onBack, ...props }: StaffSectionProps & 
 
       <PatientFile.Provider value={true}>
         <Tabs value={active} onValueChange={setActive}>
-          <TabsList className="no-print flex-nowrap sm:flex-nowrap">
+          <TabsList className="no-print flex-wrap sm:flex-wrap">
             {available.map(({ id, label }) => <TabsTrigger key={id} value={id} className="flex-none sm:flex-1">{label}</TabsTrigger>)}
           </TabsList>
           {available.map(({ id, component: Content }) => (

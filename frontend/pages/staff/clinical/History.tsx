@@ -32,7 +32,7 @@ export function Conditions({ api, staff, patient }: PatientViewProps) {
             <p className="text-muted-foreground">
               Recorded {formatInstant(entry.createdAt)} by {staffName(staff, entry.createdByUserId)}
               {entry.updatedAt !== entry.createdAt &&
-                `; status updated ${formatInstant(entry.updatedAt)} by ${staffName(staff, entry.updatedByUserId)}`}
+                <>; status updated {formatInstant(entry.updatedAt)} by {staffName(staff, entry.updatedByUserId)}</>}
             </p>
             {canWrite && <Disclosure label="Update status">
               <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => task.submit(event, async (data) => {
