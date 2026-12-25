@@ -34,6 +34,35 @@ class IdentityRepository {
                 .query(String.class).optional();
     }
 
+    String username(UUID staffId) {
+        return db.sql("SELECT username FROM staff_accounts WHERE staff_id = :staff")
+                .param("staff", staffId).query(String.class).single();
+    }
+
+    boolean passwordChangeRequired(UUID staffId) {
+        return db.sql("SELECT password_change_required FROM staff_accounts WHERE staff_id = :staff")
+                .param("staff", staffId).query(Boolean.class).optional().orElse(false);
+    }
+
+    void setPassword(UUID staffId, String passwordHash, boolean changeRequired, OffsetDateTime now) {
+        db.sql("""
+                UPDATE staff_accounts SET password_hash = :hash, password_change_required = :required,
+                    password_changed_at = :now WHERE staff_id = :staff
+                """).param("hash", passwordHash).param("required", changeRequired).param("now", now)
+                .param("staff", staffId).update();
+    }
+
+    void revokeAll(UUID staffId, OffsetDateTime now) {
+        db.sql("UPDATE device_sessions SET revoked_at = :now WHERE staff_id = :staff AND revoked_at IS NULL")
+                .param("now", now).param("staff", staffId).update();
+    }
+
+    List<StaffName> names(List<UUID> staffIds) {
+        return db.sql("SELECT staff_id, display_name, job_title FROM staff_accounts WHERE staff_id IN (:ids)")
+                .param("ids", staffIds).query((row, index) -> new StaffName(row.getObject("staff_id", UUID.class),
+                        row.getString("display_name"), row.getString("job_title"))).list();
+    }
+
     List<String> permissions(UUID staffId) {
         return db.sql("""
                 SELECT DISTINCT p.permission_code
@@ -113,6 +142,7 @@ class IdentityRepository {
                 .param("label", displayName).param("role", role).update();
     }
 
+    record StaffName(UUID staffId, String displayName, String jobTitle) {}
     record Account(UUID staffId, String passwordHash, String displayName, boolean active) {}
     record Rotation(UUID sessionId, UUID staffId, String displayName) {}
     record Device(UUID sessionId, String deviceLabel, OffsetDateTime createdAt,

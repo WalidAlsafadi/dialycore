@@ -73,7 +73,58 @@ class StaffSessionsTest {
 
         assertThat(service.login("demo-nurse", password, "Demo")).isEmpty();
         verify(store, never()).createSession(any(), any(), any(), any(), any(), any());
-        verify(store).audit(eq("LOGIN"), eq("DENIED"), eq(null), eq(null), eq(null), any(OffsetDateTime.class));
+        verify(store).audit(eq("LOGIN"), eq("DENIED"), eq(null), eq(null), eq(staffId), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void aTemporaryCredentialCarriesNoPermissionUntilItIsReplaced() {
+        var service = sessions();
+        String password = UUID.randomUUID().toString();
+        when(store.accountByUsername("new.nurse")).thenReturn(Optional.of(
+                new IdentityRepository.Account(staffId, passwords.encode(password), "Synthetic Nurse", true)));
+        when(store.permissions(staffId)).thenReturn(List.of("patient.read"));
+        when(store.passwordChangeRequired(staffId)).thenReturn(true);
+
+        var tokens = service.login("new.nurse", password, "Demo").orElseThrow();
+
+        assertThat(tokens.staff().passwordChangeRequired()).isTrue();
+        assertThat(tokens.staff().permissions()).isEmpty();
+    }
+
+    @Test
+    void changingAPasswordNeedsTheCurrentOneAndRevokesEveryOtherSession() {
+        var service = sessions();
+        String password = UUID.randomUUID().toString();
+        var account = new IdentityRepository.Account(staffId, passwords.encode(password), "Synthetic Nurse", true);
+        when(store.accountByUsername("new.nurse")).thenReturn(Optional.of(account));
+        when(store.username(staffId)).thenReturn("new.nurse");
+        when(store.liveDisplayName(eq(staffId), any(), any())).thenReturn(Optional.of("Synthetic Nurse"));
+        var access = mock(org.springframework.security.oauth2.jwt.Jwt.class);
+        when(access.getSubject()).thenReturn(staffId.toString());
+        when(access.getClaimAsString("sid")).thenReturn(UUID.randomUUID().toString());
+        String replacement = "Replacement-" + UUID.randomUUID();
+
+        assertThatThrownBy(() -> service.changePassword(access, "not-the-password", replacement, "Demo"))
+                .hasMessageContaining("current password");
+        assertThatThrownBy(() -> service.changePassword(access, password, "short", "Demo"))
+                .hasMessageContaining("12 to 72");
+        assertThatThrownBy(() -> service.changePassword(access, password, "x-new.nurse-long-enough", "Demo"))
+                .hasMessageContaining("username");
+        assertThatThrownBy(() -> service.changePassword(access, password, password, "Demo"))
+                .hasMessageContaining("not using now");
+        verify(store, never()).setPassword(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+
+        service.changePassword(access, password, replacement, "Demo");
+
+        verify(store).setPassword(eq(staffId), org.mockito.ArgumentMatchers.argThat(
+                hash -> passwords.matches(replacement, hash)), eq(false), any());
+        verify(store).revokeAll(eq(staffId), any());
+        verify(store).createSession(any(), eq(staffId), eq("Demo"), any(), any(), any());
+    }
+
+    @Test
+    void temporaryCredentialsAreLongAndDifferent() {
+        assertThat(PasswordRules.temporary()).hasSize(20).isNotEqualTo(PasswordRules.temporary());
     }
 
     private StaffSessions sessions() {

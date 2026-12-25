@@ -111,11 +111,16 @@ class IdentitySecurity {
                         .requestMatchers(HttpMethod.POST, "/api/identity/login", "/api/identity/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/api/identity/me", "/api/identity/sessions", "/api/identity/sessions/*/revoke").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/identity/password").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/identity/staff-names").authenticated()
                         // Signed in here; StaffDirectory then requires the live identity.staff.manage permission.
                         .requestMatchers(HttpMethod.GET, "/api/identity/staff", "/api/identity/permissions",
-                                "/api/identity/staff-changes").authenticated()
+                                "/api/identity/staff-changes", "/api/identity/roles",
+                                "/api/identity/staff/*/security-events").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/identity/staff",
+                                "/api/identity/staff/*/password-reset").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/identity/staff/*/permissions/*",
-                                "/api/identity/staff/*/active").authenticated()
+                                "/api/identity/staff/*/active", "/api/identity/staff/*/roles").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

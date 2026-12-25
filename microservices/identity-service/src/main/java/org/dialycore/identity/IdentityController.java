@@ -44,6 +44,11 @@ class IdentityController {
         return sessions.current(access);
     }
 
+    @PostMapping("/password")
+    StaffSessions.Tokens password(@AuthenticationPrincipal Jwt access, @Valid @RequestBody PasswordChange body) {
+        return sessions.changePassword(access, body.currentPassword(), body.newPassword(), body.deviceLabel().strip());
+    }
+
     @GetMapping("/sessions")
     List<IdentityRepository.Device> devices(@AuthenticationPrincipal Jwt access) {
         return sessions.devices(access);
@@ -62,5 +67,8 @@ class IdentityController {
     record Login(@NotBlank @Size(max = 80) String username,
                  @NotBlank @Size(max = 72) String password,
                  @NotBlank @Size(max = 80) String deviceLabel) {}
+    record PasswordChange(@NotBlank @Size(max = 72) String currentPassword,
+                          @NotBlank @Size(max = 72) String newPassword,
+                          @NotBlank @Size(max = 80) String deviceLabel) {}
     record Refresh(@NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String refreshToken) {}
 }

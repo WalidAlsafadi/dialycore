@@ -17,13 +17,14 @@ class StaffDirectoryTest {
     private final JdbcClient db = mock(JdbcClient.class);
     private final StaffSessions sessions = mock(StaffSessions.class);
     private final StaffDirectory directory =
-            new StaffDirectory(db, mock(IdentityRepository.class), sessions, Clock.systemUTC());
+            new StaffDirectory(db, mock(IdentityRepository.class), sessions, Clock.systemUTC(),
+                    mock(org.springframework.security.crypto.password.PasswordEncoder.class));
     private final Jwt access = mock(Jwt.class);
     private final UUID self = UUID.randomUUID();
 
     private void signedInWith(String... permissions) {
         when(sessions.current(access)).thenReturn(new StaffSessions.Profile(self, UUID.randomUUID(), "Synthetic Admin",
-                List.of("SYSTEM_ADMIN"), List.of(permissions)));
+                List.of("SYSTEM_ADMIN"), List.of(permissions), false));
     }
 
     @Test

@@ -59,7 +59,8 @@ class StaffSessions {
         boolean valid = password.getBytes(StandardCharsets.UTF_8).length <= 72 && passwords.matches(password, encoded);
         if (account == null || !account.active() || !valid) {
             throttle.failed(name);
-            repository.audit("LOGIN", "DENIED", null, null, null, now);
+            // The account, when it exists, is recorded so that its security events can be reviewed.
+            repository.audit("LOGIN", "DENIED", null, null, account == null ? null : account.staffId(), now);
             return Optional.empty();
         }
         throttle.succeeded(name);
@@ -68,6 +69,39 @@ class StaffSessions {
         repository.createSession(session, account.staffId(), device, digest(refresh), now, now.plusHours(8));
         repository.audit("LOGIN", "SUCCESS", account.staffId(), account.displayName(), session, now);
         return Optional.of(tokens(profile(account.staffId(), session, account.displayName()), refresh, now));
+    }
+
+    /**
+     * Replaces the caller's own password. Every existing device session is revoked and a new one is returned, so a
+     * copied refresh token stops working.
+     */
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    Tokens changePassword(Jwt access, String currentPassword, String newPassword, String device) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Profile actor = current(access, now);
+        String name = repository.username(actor.staffId());
+        if (throttle.locked(name)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts. Try again later.");
+        }
+        var account = repository.accountByUsername(name).orElseThrow(StaffSessions::unauthorized);
+        if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(currentPassword, account.passwordHash())) {
+            throttle.failed(name);
+            repository.audit("PASSWORD_CHANGED", "DENIED", actor.staffId(), actor.displayName(), actor.staffId(), now);
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "The current password is not correct");
+        }
+        PasswordRules.check(name, newPassword);
+        if (newPassword.equals(currentPassword)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Choose a password you are not using now");
+        }
+        throttle.succeeded(name);
+        repository.setPassword(actor.staffId(), passwords.encode(newPassword), false, now);
+        repository.revokeAll(actor.staffId(), now);
+        UUID session = UUID.randomUUID();
+        String refresh = generateRefresh();
+        repository.createSession(session, actor.staffId(), device, digest(refresh), now, now.plusHours(8));
+        repository.audit("PASSWORD_CHANGED", "SUCCESS", actor.staffId(), actor.displayName(), actor.staffId(), now);
+        return tokens(profile(actor.staffId(), session, actor.displayName()), refresh, now);
     }
 
     @Transactional
@@ -112,7 +146,10 @@ class StaffSessions {
     }
 
     private Profile profile(UUID staff, UUID session, String name) {
-        return new Profile(staff, session, name, repository.roles(staff), repository.permissions(staff));
+        // Until a temporary credential is replaced, the account holds no permission in any service.
+        boolean mustChange = repository.passwordChangeRequired(staff);
+        return new Profile(staff, session, name, repository.roles(staff),
+                mustChange ? List.of() : repository.permissions(staff), mustChange);
     }
 
     private Tokens tokens(Profile profile, String refresh, OffsetDateTime now) {
@@ -155,6 +192,7 @@ class StaffSessions {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Staff session is unavailable");
     }
 
-    record Profile(UUID staffId, UUID sessionId, String displayName, List<String> roles, List<String> permissions) {}
+    record Profile(UUID staffId, UUID sessionId, String displayName, List<String> roles, List<String> permissions,
+                   boolean passwordChangeRequired) {}
     record Tokens(String accessToken, String refreshToken, int expiresIn, Profile staff) {}
 }
