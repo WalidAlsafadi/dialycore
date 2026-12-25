@@ -306,11 +306,13 @@ def acknowledge(seed, name, version, nurse):
                expected=200, keyed=False, recover=lambda: None)
 
 
-def measurements(row, note):
+def measurements(row, note, dry_weight):
+    """The service requires the target weight to be the prescribed dry weight; the fluid gain stays as recorded."""
     return {
         "heparinType": row["heparin_type"], "anticoagulantDose": row["anticoagulant_dose"],
         "accessSite": row["access_site"], "needleSize": row["needle_size"],
-        "weightBeforeKg": row["weight_before_kg"], "targetWeightKg": row["target_weight_kg"],
+        "weightBeforeKg": round(dry_weight + row["weight_before_kg"] - row["target_weight_kg"], 1),
+        "targetWeightKg": dry_weight,
         "bpBeforeSys": row["bp_before_sys"], "bpBeforeDia": row["bp_before_dia"],
         "bloodFlowMlMin": row["blood_flow_ml_min"], "venPressure": row["ven_pressure"], "tmp": row["tmp"],
         "anticoagulationUsed": bool(row["anticoagulation_used"]), "erythropoietin": bool(row["erythropoietin"]),
@@ -342,7 +344,7 @@ def treatment(seed, name, patient, day, hour, row, version, occurrence, access, 
     path = "/api/treatment-sheets/" + draft["sessionId"]
     note, event = session_note(row)
     start = {"revision": 0, "state": "IN_PROGRESS", "startedAt": at(day, hour, 30),
-             "prescriptionVersionId": version["versionId"], "measurements": measurements(row, note)}
+             "prescriptionVersionId": version["versionId"], "measurements": measurements(row, note, version["settings"]["dryWeightKg"])}
     started = seed.transition(name + "/start", "treatment starts", path, start, "state", "IN_PROGRESS", nurse, "PUT")
     if event:
         complication = seed.write(name + "/complication", "complications", path + "/complications", {
@@ -360,7 +362,8 @@ def treatment(seed, name, patient, day, hour, row, version, occurrence, access, 
     early = ending == "early"
     minutes = int(float(row["duration_hours"]) * 60)
     end_hour, end_minute = divmod(hour * 60 + 30 + (150 if early else minutes), 60)
-    values = {**start["measurements"], "weightAfterKg": row["weight_after_kg"], "bpAfterSys": row["bp_after_sys"],
+    after = version["settings"]["dryWeightKg"] + row["weight_after_kg"] - row["target_weight_kg"]
+    values = {**start["measurements"], "weightAfterKg": round(after, 1), "bpAfterSys": row["bp_after_sys"],
               "bpAfterDia": row["bp_after_dia"], "ufr": row["ufr"]}
     finish = {"revision": revision, "state": "TERMINATED_EARLY" if early else "COMPLETED",
               "startedAt": start["startedAt"], "endedAt": at(day, end_hour % 24, end_minute), "measurements": values}
