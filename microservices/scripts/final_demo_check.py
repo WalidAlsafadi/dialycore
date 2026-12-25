@@ -117,7 +117,7 @@ def concurrent_primary(seed):
     """Race two primary selections on a patient used for nothing else, then restore one fixed state."""
     api = seed.api
     patient = seed.register(90, {
-        "firstName": "Demo", "lastName": "Demo Concurrency", "dateOfBirth": "1970-01-01", "gender": "UNKNOWN",
+        "firstName": "Demo", "lastName": "Concurrency", "dateOfBirth": "1970-01-01", "gender": "UNKNOWN",
         "hospitalPatientNumber": "DC-942190", "governmentId": "ZZ-94210190",
     })["patientId"]
     path = "/api/vascular-accesses"

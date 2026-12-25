@@ -177,7 +177,8 @@ def upgrade_identifiers(value):
     """Apply Patient Service migration V4 to receipts written before it, so that replay still matches."""
     if isinstance(value, dict):
         upgraded = {key: upgrade_identifiers(item) for key, item in value.items()}
-        if isinstance(upgraded.get("lastName"), str):
+        # Only records that V4 rewrote: a later record may use any surname.
+        if isinstance(upgraded.get("lastName"), str) and str(value.get("hospitalPatientNumber")).startswith("DEMO-HOSP-"):
             upgraded["lastName"] = upgraded["lastName"].removeprefix("Demo ")
         return upgraded
     if isinstance(value, list):
