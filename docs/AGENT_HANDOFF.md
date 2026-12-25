@@ -340,4 +340,6 @@ Do not write vague updates such as "done" or "everything works." Include enough 
 
 **Local state:** the running `dialycore` frontend is still the old image. `dialycore-itest2` backend and a `dialycore-ui-preview` container (port 3101) were used for testing.
 
-**Next exact action:** wait for CI, merge this branch into the release, then merge to `main`, verify and tag `v1.0.0-academic`.
+**CI:** all jobs passed on `4b43835` (same code as the branch head; later commits change only documentation and images).
+
+**Next exact action:** owner reviews `docs/UI_RESTORATION.md`. Do not merge or rebuild the shared deployment before that. After approval: merge this branch into PR #7, merge to `main`, verify and tag `v1.0.0-academic`.
