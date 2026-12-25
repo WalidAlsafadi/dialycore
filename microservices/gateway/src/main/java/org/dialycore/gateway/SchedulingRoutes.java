@@ -15,7 +15,8 @@ class SchedulingRoutes {
                 .path("/api/schedule-rooms", "/api/schedule-rooms/**",
                       "/api/recurring-schedules", "/api/recurring-schedules/**",
                       "/api/schedule-occurrences", "/api/schedule-occurrences/**",
-                      "/api/schedule-exceptions", "/api/schedule-exceptions/**")
+                      "/api/schedule-exceptions", "/api/schedule-exceptions/**",
+                      "/api/schedule-day")
                 .uri("lb://scheduling-service")).build();
     }
 }

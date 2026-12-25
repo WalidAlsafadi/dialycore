@@ -51,6 +51,7 @@ class GatewaySecurity {
                                 "/api/recurring-schedules", "/api/recurring-schedules/**",
                                 "/api/schedule-occurrences", "/api/schedule-occurrences/**",
                                 "/api/schedule-exceptions", "/api/schedule-exceptions/**",
+                                "/api/schedule-day",
                                 "/api/medication-orders", "/api/medication-orders/**").authenticated()
                         .anyExchange().permitAll())
                 .build();
