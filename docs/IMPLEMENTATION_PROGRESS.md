@@ -387,7 +387,7 @@ docker compose -f microservices/compose.yml down
 
 Branch `feature/review-build` adds staff account management, patient statuses, the Doctor's Order sheet, the day
 schedule, professional synthetic identifiers and a loader for a full synthetic unit. It runs as a separate stack
-on port 3100 and is **waiting for the owner's review: do not merge or release it**. Features, evidence, limitations
+on port 3100 on port 3100. The **owner approved it on 25 December 2026**; merge to `main` only after Linux CI passes. Features, evidence, limitations
 and launch commands are in [REVIEW_BUILD.md](REVIEW_BUILD.md).
 
 Observed on Docker Desktop: `mvn verify` 78 tests and 28 Python tests without failures; 60 synthetic patients

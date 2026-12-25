@@ -1,6 +1,6 @@
 # Review build: final interface, essential features and synthetic unit data
 
-Branch `feature/review-build`, started from `feature/restore-original-ui` at `9512487`. **Not merged.** Nothing is
+Branch `feature/review-build`, started from `feature/restore-original-ui` at `9512487`. **Approved by the owner on 25 December 2026.** At the time of review nothing was
 merged into `chore/final-public-release`, `phase-3-spring-microservices` or `main` until the owner has reviewed the
 running application and approved it. All records described here are synthetic.
 
