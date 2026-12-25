@@ -93,8 +93,8 @@ def main():
     refresh = wait_request("/api/identity/refresh", 200, method="POST", body={"refreshToken": session["refreshToken"]})
     token = refresh["accessToken"]
     body = {"firstName": "Demo", "lastName": "Unified", "dateOfBirth": "1980-01-01", "gender": "UNKNOWN",
-            "hospitalPatientNumber": f"DEMO-HOSP-{secrets.randbelow(1_000_000):06d}",
-            "governmentId": f"DEMO-GOV-{secrets.randbelow(100_000_000):08d}"}
+            "hospitalPatientNumber": f"DC-{secrets.randbelow(1_000_000):06d}",
+            "governmentId": f"ZZ-{secrets.randbelow(100_000_000):08d}"}
     patient = wait_request("/api/patients", 201, method="POST", body=body, token=token)
     check(request("/api/patients", method="POST", body=body, token=token)[0] == 409,
           "Patient registration did not prevent a duplicate")

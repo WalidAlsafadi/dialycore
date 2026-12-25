@@ -106,8 +106,8 @@ def demonstrate(http_only):
     wait_until_ready()
     patient_api = f"{GATEWAY}/api/patients"
     treatment_api = f"{GATEWAY}/api/dialysis-sessions"
-    hospital_number = f"DEMO-HOSP-{secrets.randbelow(1_000_000):06d}"
-    government_id = f"DEMO-GOV-{secrets.randbelow(100_000_000):08d}"
+    hospital_number = f"DC-{secrets.randbelow(1_000_000):06d}"
+    government_id = f"ZZ-{secrets.randbelow(100_000_000):08d}"
     payload = {
         "firstName": "Demo", "middleName": "Academic", "lastName": "Testpatient",
         "dateOfBirth": "1980-04-07", "gender": "UNKNOWN", "bloodGroup": "O+",
@@ -120,10 +120,10 @@ def demonstrate(http_only):
     found, _ = request(f"{patient_api}?search={hospital_number}")
     check(read == patient and found == [patient], "Patient GET or search returned unexpected data")
     request(patient_api, method="POST",
-            payload={**payload, "governmentId": f"DEMO-GOV-{(int(government_id[-8:]) + 1) % 100_000_000:08d}"},
+            payload={**payload, "governmentId": f"ZZ-{(int(government_id[-8:]) + 1) % 100_000_000:08d}"},
             expected=409)
     request(patient_api, method="POST",
-            payload={**payload, "hospitalPatientNumber": f"DEMO-HOSP-{(int(hospital_number[-6:]) + 1) % 1_000_000:06d}"},
+            payload={**payload, "hospitalPatientNumber": f"DC-{(int(hospital_number[-6:]) + 1) % 1_000_000:06d}"},
             expected=409)
     request(patient_api, method="POST", payload={**payload, "hospitalPatientNumber": "12345"}, expected=400)
     request(f"{GATEWAY}/internal/patients/{patient_id}", expected=404)

@@ -42,7 +42,7 @@ class TreatmentControllerTest {
         OffsetDateTime started = OffsetDateTime.parse("2026-07-08T08:00:00Z");
         DialysisSession session = new DialysisSession(sessionId, patientId, DialysisSession.Kind.PERFORMED,
                 null, started, started.plusHours(4), OffsetDateTime.now());
-        when(patients.verify(patientId)).thenReturn(new PatientClient.Reference(patientId, "DEMO-HOSP-000001"));
+        when(patients.verify(patientId)).thenReturn(new PatientClient.Reference(patientId, "DC-000001"));
         when(repository.insert(any())).thenReturn(session);
         when(repository.find(sessionId)).thenReturn(Optional.of(session));
         when(repository.byPatient(patientId, 25, 0)).thenReturn(List.of(session));
@@ -50,7 +50,7 @@ class TreatmentControllerTest {
         mvc.perform(post("/api/dialysis-sessions").contentType(MediaType.APPLICATION_JSON).content(performed()))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/dialysis-sessions/" + sessionId))
-                .andExpect(header().string("X-Verified-Patient-Number", "DEMO-HOSP-000001"));
+                .andExpect(header().string("X-Verified-Patient-Number", "DC-000001"));
         mvc.perform(get("/api/dialysis-sessions/{id}", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kind").value("PERFORMED"));

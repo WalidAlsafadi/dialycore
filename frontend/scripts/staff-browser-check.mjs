@@ -64,8 +64,8 @@ try {
   await page.getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("button", { name: "Add Patient" }).click();
 
-  const hospital = `DEMO-HOSP-${String(randomInt(1_000_000)).padStart(6, "0")}`;
-  const government = `DEMO-GOV-${String(randomInt(100_000_000)).padStart(8, "0")}`;
+  const hospital = `DC-${String(randomInt(1_000_000)).padStart(6, "0")}`;
+  const government = `ZZ-${String(randomInt(100_000_000)).padStart(8, "0")}`;
   await page.getByLabel("First name", { exact: true }).fill("Demo");
   await page.getByLabel("Last name", { exact: true }).fill("Browserverification");
   await page.getByLabel("Date of birth").fill("1980-04-07");

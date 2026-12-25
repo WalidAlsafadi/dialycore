@@ -173,22 +173,37 @@ def locked_manifest(directory):
         lock.unlink()
 
 
+def upgrade_identifiers(value):
+    """Apply Patient Service migration V4 to receipts written before it, so that replay still matches."""
+    if isinstance(value, dict):
+        upgraded = {key: upgrade_identifiers(item) for key, item in value.items()}
+        if isinstance(upgraded.get("lastName"), str):
+            upgraded["lastName"] = upgraded["lastName"].removeprefix("Demo ")
+        return upgraded
+    if isinstance(value, list):
+        return [upgrade_identifiers(item) for item in value]
+    if isinstance(value, str):
+        return value.replace("DEMO-HOSP-", "DC-").replace("DEMO-GOV-", "ZZ-")
+    return value
+
+
 class Seeder:
     def __init__(self, api, path, profiles):
         self.api = api
         self.path = path
         self.profiles = profiles
         self.actors = {actor: profile["staffId"] for actor, profile in profiles.items()}
-        self.state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {
+        self.state = upgrade_identifiers(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {
             "dataset": DATASET, "staff": self.actors, "receipts": {},
         }
         if self.state["dataset"] != DATASET or self.state["staff"] != self.actors:
             raise RuntimeError("The seed manifest belongs to a different Identity dataset.")
         self.receipts = self.state["receipts"]
+        self.dataset = DATASET
         self.new = Counter()
         self.skipped = set()
 
-    def save(self):
+    def save(self, name=None):
         temp = self.path.with_suffix(".tmp")
         with temp.open("w", encoding="utf-8") as handle:
             json.dump(self.state, handle, ensure_ascii=False)
@@ -216,17 +231,17 @@ class Seeder:
                 raise RuntimeError(f"Uncertain non-replayable seed operation {name}; reconcile with its owning API.")
         else:
             self.receipts[name] = {"signature": signature, "group": group}
-            self.save()
+            self.save(name)
         response = recover() if recover else None
         if response is None:
-            key = uuid5(NAMESPACE_URL, f"{DATASET}/{name}") if keyed else None
+            key = uuid5(NAMESPACE_URL, f"{self.dataset}/{name}") if keyed else None
             try:
                 response = self.api.call(actor, path, method, body, key, expected)
             except (RuntimeError, OSError) as failure:
                 raise RuntimeError(f"Seed operation {name}: {failure}") from failure
             self.new[group] += 1
         self.receipts[name]["response"] = response
-        self.save()
+        self.save(name)
         return response
 
     def transition(self, name, group, path, body, field, value, actor="nurse", method="PATCH", read_path=None):
@@ -263,11 +278,11 @@ def patient_fixtures():
         names = literals[gender + "_NAMES"]
         family_names = literals["FAMILY_NAMES"]
         yield index, {
-            "firstName": names[index // 2], "lastName": "Demo " + family_names[index % len(family_names)],
+            "firstName": names[index // 2], "lastName": family_names[index % len(family_names)],
             "dateOfBirth": date(1954 + index, 1 + index % 12, 1 + index % 23).isoformat(),
             "gender": gender, "bloodGroup": literals["BLOOD_GROUPS"][index % len(literals["BLOOD_GROUPS"])],
-            "hospitalPatientNumber": f"DEMO-HOSP-{942100 + index:06d}",
-            "governmentId": f"DEMO-GOV-{94210000 + index:08d}",
+            "hospitalPatientNumber": f"DC-{942100 + index:06d}",
+            "governmentId": f"ZZ-{94210000 + index:08d}",
         }
 
 

@@ -141,8 +141,8 @@ function AddPatient({ api, onCancel, onCreated }: {
         }));
       })}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Hospital patient number" name="hospitalPatientNumber" placeholder="DEMO-HOSP-000001" required />
-          <Field label="Government ID" name="governmentId" placeholder="DEMO-GOV-00000001" required />
+          <Field label="Hospital patient number" name="hospitalPatientNumber" placeholder="DC-000001" required />
+          <Field label="Government ID" name="governmentId" placeholder="ZZ-00000001" required />
           <Field label="First name" name="firstName" required />
           <Field label="Middle name" name="middleName" />
           <Field label="Last name" name="lastName" required />

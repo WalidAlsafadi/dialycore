@@ -38,10 +38,10 @@ class PatientClientTest {
     void verifiesPatientViaDiscoveryServiceName() {
         server.expect(requestTo(lookup))
                 .andRespond(withSuccess("""
-                        {"patientId":"%s","hospitalPatientNumber":"DEMO-HOSP-000001"}
+                        {"patientId":"%s","hospitalPatientNumber":"DC-000001"}
                         """.formatted(patientId), MediaType.APPLICATION_JSON));
 
-        assertThat(client.verify(patientId).hospitalPatientNumber()).isEqualTo("DEMO-HOSP-000001");
+        assertThat(client.verify(patientId).hospitalPatientNumber()).isEqualTo("DC-000001");
         server.verify();
     }
 

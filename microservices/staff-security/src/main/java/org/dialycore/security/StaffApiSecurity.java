@@ -88,7 +88,8 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/api/schedule-rooms", "/api/schedule-rooms/*",
                                 "/api/schedule-rooms/*/capacity-overrides", "/api/recurring-schedules",
                                 "/api/recurring-schedules/*", "/api/schedule-occurrences", "/api/schedule-occurrences/*",
-                                "/api/schedule-exceptions", "/api/schedule-exceptions/*")
+                                "/api/schedule-exceptions", "/api/schedule-exceptions/*",
+                                "/api/schedule-day")
                         .hasAuthority("scheduling.read")
                         .requestMatchers(HttpMethod.POST, "/api/schedule-rooms", "/api/schedule-rooms/*/capacity-overrides")
                         .hasAuthority("scheduling.resources")
@@ -116,6 +117,8 @@ public class StaffApiSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/prescriptions/*/acknowledgments").access(
                                 AuthorizationManagers.allOf(AuthorityAuthorizationManager.hasRole("NURSE"),
                                         AuthorityAuthorizationManager.hasAuthority("orders.acknowledge")))
+                        // Listed first, because "/api/patients/*" would otherwise match it.
+                        .requestMatchers(HttpMethod.GET, "/api/patients/statuses").hasAuthority("patient.lifecycle.read")
                         .requestMatchers(HttpMethod.GET, "/api/patients", "/api/patients/*", "/internal/patients/*")
                         .hasAuthority("patient.read")
                         .requestMatchers(HttpMethod.POST, "/api/patients").hasAuthority("patient.create")

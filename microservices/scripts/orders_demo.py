@@ -16,8 +16,8 @@ ORDERS = GATEWAY + "/api/prescriptions"
 def new_patient(token):
     return UUID(call(PATIENTS, token=token, expected=201, body={
         "firstName": "Demo", "lastName": "Orders", "dateOfBirth": "1980-01-01", "gender": "UNKNOWN",
-        "hospitalPatientNumber": f"DEMO-HOSP-{secrets.randbelow(1_000_000):06d}",
-        "governmentId": f"DEMO-GOV-{secrets.randbelow(100_000_000):08d}",
+        "hospitalPatientNumber": f"DC-{secrets.randbelow(1_000_000):06d}",
+        "governmentId": f"ZZ-{secrets.randbelow(100_000_000):08d}",
     })["patientId"])
 
 

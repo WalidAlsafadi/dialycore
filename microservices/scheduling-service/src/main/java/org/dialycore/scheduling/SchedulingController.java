@@ -112,6 +112,13 @@ class SchedulingController {
         return result;
     }
 
+    @GetMapping("/api/schedule-day")
+    List<Occurrence> day(@RequestParam LocalDate date, JwtAuthenticationToken actor) {
+        var result = occurrences.forDate(date);
+        result.forEach(entry -> recordRead("DAY_SCHEDULE", entry.occurrenceId(), entry.patientId(), actor));
+        return result;
+    }
+
     @PatchMapping("/api/schedule-occurrences/{id}/status")
     Occurrence status(@PathVariable UUID id, @RequestBody @Valid StatusInput body,
                       @RequestHeader(KEY) UUID key, JwtAuthenticationToken actor) {

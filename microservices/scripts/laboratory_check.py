@@ -76,7 +76,7 @@ def verify_database(patient, investigation, corrected, actor):
                count(*) FILTER (WHERE event_type = 'RESULT_CORRECTED' AND payload->>'actor_user_id' = '{actor}'
                                       AND payload->>'entity_id' = '{corrected}'),
                count(*) FILTER (WHERE event_type IN ('RESULTS_READ', 'RESULT_READ', 'INVESTIGATIONS_READ')) >= 3,
-               bool_and(published_at IS NULL AND payload::text !~ 'Synthetic|NEGATIVE|UNKNOWN|DEMO-HOSP')
+               bool_and(published_at IS NULL AND payload::text !~ 'Synthetic|NEGATIVE|UNKNOWN|DC')
         FROM outbox_event WHERE payload->>'patient_id' = '{patient}'
         """)
     check(counts == "dialycore_laboratory|t|2|4|1|t|t", f"Unexpected Laboratory storage or audit evidence ({counts})")

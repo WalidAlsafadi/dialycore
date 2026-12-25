@@ -33,8 +33,8 @@ record Patient(
             @NotBlank @Size(max = 80) @Pattern(regexp = NAME) String lastName,
             @NotNull @Past LocalDate dateOfBirth,
             @NotNull Gender gender,
-            @NotBlank @Pattern(regexp = "DEMO-HOSP-[0-9]{6}") String hospitalPatientNumber,
-            @NotBlank @Pattern(regexp = "DEMO-GOV-[0-9]{8}") String governmentId,
+            @NotBlank @Pattern(regexp = "DC-[0-9]{6}") String hospitalPatientNumber,
+            @NotBlank @Pattern(regexp = "ZZ-[0-9]{8}") String governmentId,
             @Pattern(regexp = "(A|B|AB|O)[+-]") String bloodGroup
     ) {}
 

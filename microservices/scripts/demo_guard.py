@@ -2,7 +2,7 @@
 
 Writes by the demonstration tooling are allowed only when a deployment marker stored in the Identity
 database matches the one in the private configuration directory, every staff account is one of the
-synthetic demonstration accounts, and every patient uses the reserved DEMO- namespace.
+synthetic demonstration accounts, and every patient uses the reserved DC-/ZZ- identifiers.
 """
 
 import argparse
@@ -15,6 +15,8 @@ from full_stack import compose, config_dir, identity_sql, local_docker, tool
 
 
 MARKER_FILE = "synthetic-deployment.json"
+# Named synthetic staff that the data loader created, as {username: staffId}. Kept in the private configuration.
+SYNTHETIC_ACCOUNTS_FILE = "synthetic-accounts.json"
 ACCOUNTS = {"demo-nurse": ("Demo Nurse", "NURSE"), "demo-physician": ("Demo Physician", "PHYSICIAN"),
             "demo-admin": ("Demo Administrator", "SYSTEM_ADMIN")}
 
@@ -30,9 +32,13 @@ def account_rows(docker, directory):
 
 
 def require_synthetic_accounts(docker, directory):
-    """Only the three demonstration accounts may exist, active and with exactly their seeded role."""
+    """The three demonstration accounts must be intact. Any other account must be one the data loader recorded."""
     rows = {row["username"]: row for row in account_rows(docker, directory)}
-    if set(rows) != set(ACCOUNTS):
+    ledger = directory / SYNTHETIC_ACCOUNTS_FILE
+    recorded = json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else {}
+    unknown = [name for name, row in rows.items() if name not in ACCOUNTS and (
+        name not in recorded or recorded[name] not in (None, row["staffId"]))]
+    if not set(ACCOUNTS) <= set(rows) or unknown:
         raise RuntimeError("Refusing to write: the staff accounts are not exactly the synthetic demonstration set.")
     for username, (display_name, role) in ACCOUNTS.items():
         row = rows[username]
@@ -44,8 +50,8 @@ def require_synthetic_accounts(docker, directory):
 def patient_counts(docker, directory):
     counts = compose(docker, directory, "exec", "-T", "patient-db", "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1",
                      "-U", "dialycore_patient", "-d", "dialycore_patient", capture=True, data="""
-        SELECT count(*) || ' ' || count(*) FILTER (WHERE hospital_patient_number NOT LIKE 'DEMO-%'
-                                                     OR government_id NOT LIKE 'DEMO-%')
+        SELECT count(*) || ' ' || count(*) FILTER (WHERE hospital_patient_number !~ '^DC-[0-9]{6}$'
+                                                     OR government_id !~ '^ZZ-[0-9]{8}$')
         FROM patients;
     """)
     total, outside = counts.split()
@@ -56,7 +62,7 @@ def require_synthetic_patients(docker, directory):
     total, outside = patient_counts(docker, directory)
     if outside:
         raise RuntimeError(f"Refusing to write: {outside} of {total} patient records are outside the reserved "
-                           "DEMO- identifier namespace.")
+                           "synthetic DC-/ZZ- identifier namespace.")
     return total
 
 

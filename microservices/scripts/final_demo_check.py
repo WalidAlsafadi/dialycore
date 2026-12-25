@@ -118,7 +118,7 @@ def concurrent_primary(seed):
     api = seed.api
     patient = seed.register(90, {
         "firstName": "Demo", "lastName": "Demo Concurrency", "dateOfBirth": "1970-01-01", "gender": "UNKNOWN",
-        "hospitalPatientNumber": "DEMO-HOSP-942190", "governmentId": "DEMO-GOV-94210190",
+        "hospitalPatientNumber": "DC-942190", "governmentId": "ZZ-94210190",
     })["patientId"]
     path = "/api/vascular-accesses"
     first, second = (seed.write(f"final/race-{label}", "vascular accesses", path, {

@@ -123,7 +123,7 @@ def verify_audit(patient, actor):
               'ALLERGY_STATUS_READ','EMERGENCY_CONTACT_READ') AND payload->>'patient_id' = '{patient}'),
           (SELECT created_by_user_id = '{actor}' AND updated_by_user_id = '{actor}' FROM patients WHERE patient_id = '{patient}'),
           NOT EXISTS (SELECT 1 FROM outbox_event WHERE payload->>'patient_id' = '{patient}'
-              AND payload::text ~ 'Synthetic|DEMO-GOV|DEMO-HOSP|[+]000')
+              AND payload::text ~ 'Synthetic|ZZ|DC|[+]000')
         """)
     status_rows, audit_rows, actions, read_audit, attributed, redacted = result.split("|")
     check((status_rows, audit_rows, actions) == ("4", "4", "8") and int(read_audit) >= 6

@@ -69,6 +69,17 @@ class PatientLifecycle {
         return new StatusView(patient, result.status());
     }
 
+    /** Unknown identifiers are left out. Each disclosed status is audited, in one transaction. */
+    @Transactional
+    List<StatusView> readAll(List<UUID> ids, UUID actor) {
+        var result = db.sql("SELECT patient_id, status FROM patients WHERE patient_id IN (:ids)")
+                .param("ids", ids.stream().distinct().toList())
+                .query((row, index) -> new StatusView(row.getObject("patient_id", UUID.class), row.getString("status")))
+                .list();
+        result.forEach(view -> audit.record("PATIENT_STATUS_READ", "PATIENT", view.patientId(), view.patientId(), actor));
+        return result;
+    }
+
     List<History> history(UUID patient, UUID actor, int limit, int offset) {
         patients.state(patient, false);
         var rows = db.sql("""

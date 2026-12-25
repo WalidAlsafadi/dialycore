@@ -53,7 +53,7 @@ class PrescriptionStartTest {
     private void stubDraft(String status) {
         when(sheets.get(session)).thenReturn(new TreatmentSheet(session, patient, TreatmentSheet.State.DRAFT,
                 null, null, null, null, null, 0, null, null, null, null, null, null, null, null));
-        when(patients.verify(patient, "Bearer test")).thenReturn(new PatientClient.Reference(patient, "DEMO-HOSP-000001", status));
+        when(patients.verify(patient, "Bearer test")).thenReturn(new PatientClient.Reference(patient, "DC-000001", status));
     }
 
     private TreatmentSheet.Update start() {

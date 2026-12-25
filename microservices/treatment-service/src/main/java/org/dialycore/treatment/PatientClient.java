@@ -51,7 +51,7 @@ class PatientClient {
 
         if (reference == null || !patientId.equals(reference.patientId())
                 || reference.hospitalPatientNumber() == null
-                || !reference.hospitalPatientNumber().matches("DEMO-HOSP-[0-9]{6}")) {
+                || !reference.hospitalPatientNumber().matches("DC-[0-9]{6}")) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Patient lookup returned invalid data");
         }
         return reference;

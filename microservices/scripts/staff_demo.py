@@ -140,8 +140,8 @@ def main():
 
     details = {
         "firstName": "Demo", "lastName": "Staffverification", "dateOfBirth": "1980-04-07", "gender": "UNKNOWN",
-        "hospitalPatientNumber": f"DEMO-HOSP-{secrets.randbelow(1_000_000):06d}",
-        "governmentId": f"DEMO-GOV-{secrets.randbelow(100_000_000):08d}",
+        "hospitalPatientNumber": f"DC-{secrets.randbelow(1_000_000):06d}",
+        "governmentId": f"ZZ-{secrets.randbelow(100_000_000):08d}",
     }
     patient = call(PATIENTS, body=details, token=nurse["accessToken"], expected=201)
     call(PATIENTS + "/" + patient["patientId"], token=physician["accessToken"])

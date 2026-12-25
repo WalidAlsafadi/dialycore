@@ -45,7 +45,7 @@ def sql(docker, directory, service, database, statement):
 
 def idempotency(docker, directory, api):
     """Repeat, conflicting reuse, concurrency, rollback and restart behaviour through the public Gateway."""
-    patient = api.call("nurse", "/api/patients?search=DEMO-HOSP-942104")[0]["patientId"]
+    patient = api.call("nurse", "/api/patients?search=DC-942104")[0]["patientId"]
 
     def post(actor, path, body, key):
         return api.request(path, api.sessions[actor]["accessToken"], "POST", body, key)
@@ -88,7 +88,7 @@ def idempotency(docker, directory, api):
     # The room has one machine. A rejected booking must not leave a claim that blocks its later retry.
     booking = {"patientId": patient, "roomId": room_id, "appointmentDate": "2027-02-02", "period": "DEMO-AM"}
     first = api.call("nurse", "/api/schedule-occurrences", "POST", booking, uuid4(), 201)
-    other = api.call("nurse", "/api/patients?search=DEMO-HOSP-942105")[0]["patientId"]
+    other = api.call("nurse", "/api/patients?search=DC-942105")[0]["patientId"]
     key = uuid4()
     rejected = {**booking, "patientId": other}
     require(post("nurse", "/api/schedule-occurrences", rejected, key)[0] == 409, "The full room accepted a booking.")

@@ -95,7 +95,7 @@ class OccurrenceLinkTest {
     }
 
     private void activePatient() {
-        when(patients.verify(patient, BEARER)).thenReturn(new PatientClient.Reference(patient, "DEMO-HOSP-001234", "ACTIVE"));
+        when(patients.verify(patient, BEARER)).thenReturn(new PatientClient.Reference(patient, "DC-001234", "ACTIVE"));
     }
 
     private TreatmentSheet draft(UUID occurrenceId) {

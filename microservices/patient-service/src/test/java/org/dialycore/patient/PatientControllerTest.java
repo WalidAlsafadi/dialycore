@@ -28,8 +28,8 @@ class PatientControllerTest {
     private static final String INPUT = """
             {
               "firstName":"Demo","lastName":"Testpatient","dateOfBirth":"1980-04-07",
-              "gender":"UNKNOWN","governmentId":"DEMO-GOV-00000001",
-              "hospitalPatientNumber":"DEMO-HOSP-000001"
+              "gender":"UNKNOWN","governmentId":"ZZ-00000001",
+              "hospitalPatientNumber":"DC-000001"
             }
             """;
 
@@ -48,7 +48,7 @@ class PatientControllerTest {
         OffsetDateTime now = OffsetDateTime.now();
         Patient patient = new Patient(id, "Demo", null, "Testpatient",
                 LocalDate.parse("1980-04-07"), Patient.Gender.UNKNOWN,
-                "DEMO-HOSP-000001", "DEMO-GOV-00000001", null, now, now);
+                "DC-000001", "ZZ-00000001", null, now, now);
         when(repository.insert(any(), org.mockito.ArgumentMatchers.isNull())).thenReturn(patient);
         when(repository.find(id)).thenReturn(Optional.of(patient));
         when(repository.search("Testpatient", 25, 0)).thenReturn(List.of(patient));
@@ -60,7 +60,7 @@ class PatientControllerTest {
                 .andExpect(header().string("Location", "/api/patients/" + id));
         mvc.perform(get("/api/patients/{id}", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.hospitalPatientNumber").value("DEMO-HOSP-000001"));
+                .andExpect(jsonPath("$.hospitalPatientNumber").value("DC-000001"));
         mvc.perform(get("/api/patients").param("search", "Testpatient"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].patientId").value(id.toString()));
@@ -74,8 +74,8 @@ class PatientControllerTest {
         for (String invalid : List.of(
                 INPUT.replace("Demo", "123"),
                 INPUT.replace("Testpatient", ""),
-                INPUT.replace("DEMO-HOSP-000001", "000001"),
-                INPUT.replace("DEMO-GOV-00000001", "00000001"),
+                INPUT.replace("DC-000001", "000001"),
+                INPUT.replace("ZZ-00000001", "00000001"),
                 INPUT.replace("1980-04-07", "3000-04-07"))) {
             mvc.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON).content(invalid))
                     .andExpect(status().isBadRequest());

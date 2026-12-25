@@ -44,6 +44,14 @@ class ScheduleOccurrences {
                 .query(Occurrence.class).list();
     }
 
+    /** One unit day, ordered as the room board shows it. A day holds at most the unit's combined capacity. */
+    List<Occurrence> forDate(LocalDate date) {
+        return db.sql("""
+                SELECT * FROM schedule_occurrence WHERE appointment_date = :date
+                ORDER BY period, room_id, occurrence_id LIMIT 500
+                """).param("date", date).query(Occurrence.class).list();
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     Occurrence book(OccurrenceInput input, UUID key, JwtAuthenticationToken actor) {
         var claim = writes.claim("OCCURRENCE_BOOK", key, input, actor);
